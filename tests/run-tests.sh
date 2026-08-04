@@ -39,7 +39,7 @@ rm -rf "$RT"
 
 echo "== 5. Full install produces a valid agent =="
 TH="$(mktemp -d)"
-printf '\n\n\n\n\n\n\n\n\n%s\n\nn\n' "$TH/agents" | HOME="$TH" bash "$KIT/install.sh" >/dev/null 2>&1
+printf '\n\n\n\n\n\n\n\n\n%s\n\nn\nn\nn\n' "$TH/agents" | HOME="$TH" bash "$KIT/install.sh" >/dev/null 2>&1
 A="$TH/agents/assistant/.claude"
 [ -f "$A/CLAUDE.md" ] && ok "agent scaffolded" || bad "install did not scaffold"
 if grep -rq '{{' "$A"/*.md "$A"/core 2>/dev/null; then bad "unfilled placeholders remain"; else ok "no unfilled placeholders"; fi

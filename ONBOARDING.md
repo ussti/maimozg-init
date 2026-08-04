@@ -25,7 +25,9 @@ page is for **you** — how it fits together, what to tell people, and how to ke
 ## What a user does (3 steps)
 
 1. Install Claude Code + Superpowers (once).
-2. `git clone <repo> && cd local-agent-kit && bash install.sh` → answer prompts.
+2. `git clone <repo> && cd local-agent-kit && bash install.sh` → answer prompts. The installer ends
+   with an **optional add-ons** step (OpenViking semantic recall, Brave web-search, skill keys) so the
+   user reaches a complete setup in one pass — nothing important is left only in the checklist.
 3. Fill `core/USER.md`, run `cd <agent> && claude`.
 
 `CHECKLIST.md` is their copy of this. `ARCHITECTURE.md` explains the how/why.

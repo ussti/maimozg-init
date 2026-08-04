@@ -27,9 +27,12 @@ The installer creates your global rules (`~/.claude/CLAUDE.md`) and the agent at
 - [ ] Skim `<agent>/.claude/CLAUDE.md` — adjust role/character/principles if needed
 - [ ] Start it: `cd <agent> && claude`
 
-## 4. Optional — skill keys
+## 4. Optional — add-ons (the installer now walks you through these)
 
-Add only what you'll use; each skill works without its key (it just stays inert):
+At the end of `install.sh` you're asked about **OpenViking semantic recall**, the **Brave**
+web-search plugin, and reminded of the **skill keys** below. You can also do any of them later.
+
+Add only the keys you'll use; each skill works without its key (it just stays inert):
 
 - [ ] `GROQ_API_KEY` — voice transcription (https://console.groq.com/keys, free)
 - [ ] `BRAVE_SEARCH_API_KEY` — web-search backend for deep-research (https://api.search.brave.com, free tier)

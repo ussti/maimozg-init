@@ -123,6 +123,56 @@ case "$CRON" in
   *) bash "$KIT_DIR/cron/install-cron.sh" "$CLAUDE_DIR" || echo "  cron install skipped/failed — you can run it later";;
 esac
 
+# ---- optional add-ons (so onboarding reaches the finish, not just the checklist) ----
+echo
+echo "-- Optional add-ons (press enter to skip each; all can be added later) --"
+
+OV="$(yes_no 'Enable OpenViking semantic recall? (advanced; needs a local OpenViking server) y/N' 'N')"
+case "$OV" in
+  y|Y|yes)
+    cp "$KIT_DIR/optional/openviking/auto-recall.mjs" "$CLAUDE_DIR/hooks/"
+    cp "$KIT_DIR/optional/openviking/ov-session-sync.sh" "$CLAUDE_DIR/scripts/"
+    chmod +x "$CLAUDE_DIR/scripts/ov-session-sync.sh"
+    python3 - "$CLAUDE_DIR/settings.json" <<'PY'
+import json, sys
+p = sys.argv[1]; d = json.load(open(p))
+ups = d.setdefault("hooks", {}).setdefault("UserPromptSubmit", [])
+if not ups: ups.append({"hooks": []})
+cmd = "node $CLAUDE_PROJECT_DIR/.claude/hooks/auto-recall.mjs"
+existing = [h.get("command") for g in ups for h in g.get("hooks", [])]
+if cmd not in existing:
+    ups[0].setdefault("hooks", []).append({"type": "command", "command": cmd, "timeout": 10})
+json.dump(d, open(p, "w"), indent=2)
+PY
+    echo "  OpenViking module wired (grep + semantic both run). To ACTIVATE it:"
+    echo "    1) run OpenViking locally"
+    echo "    2) set OPENVIKING_URL / OPENVIKING_KEY / OPENVIKING_ACCOUNT (env or $TARGET/.env)"
+    echo "    3) add cron: 30 6 * * * AGENT_WS=\"$CLAUDE_DIR\" \"$CLAUDE_DIR/scripts/ov-session-sync.sh\" >> \"$CLAUDE_DIR/logs/memory-cron.log\" 2>&1"
+    echo "  Until then it no-ops and the default grep recall keeps working."
+    ;;
+  *) echo "  OpenViking: skipped — default grep recall is active (enable later: optional/openviking/README.md)";;
+esac
+
+BRAVE="$(yes_no 'Show the Brave web-search plugin install commands? (optional deep-research backend) y/N' 'N')"
+case "$BRAVE" in
+  y|Y|yes)
+    echo "  In your claude session:"
+    echo "    /plugin marketplace add brave/brave-search-skills"
+    echo "    /plugin install brave-search-skills@brave-search"
+    echo "  then set a free BRAVE_SEARCH_API_KEY (https://api.search.brave.com)."
+    ;;
+esac
+
+cat <<'KEYS'
+
+-- Optional skill keys (add only what you'll use; each skill stays inert without its key) --
+  GROQ_API_KEY          voice transcription    https://console.groq.com/keys (free)
+  BRAVE_SEARCH_API_KEY  web-search backend      https://api.search.brave.com (free tier)
+  GOOGLE_ACCESS_TOKEN   Google Workspace read   gcloud auth print-access-token
+  JINA_API_KEY          higher markdown limit   https://jina.ai (optional)
+Put them in your shell profile (~/.zshrc) or a per-project .envrc (direnv). Never commit them.
+KEYS
+
 echo
 echo "== Done. Your agent lives at: $TARGET"
 echo
