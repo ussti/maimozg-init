@@ -1,0 +1,66 @@
+#!/usr/bin/env bash
+# Self-test for the Local Agent Kit. No network. Run: bash tests/run-tests.sh
+# Verifies templates, syntax, recall, a full install, and that no server/EdgeLab traces leak.
+set -uo pipefail
+
+KIT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+PASS=0; FAIL=0
+ok()   { PASS=$((PASS+1)); printf '  ok   %s\n' "$1"; }
+bad()  { FAIL=$((FAIL+1)); printf '  FAIL %s\n' "$1"; }
+
+echo "== 1. Templates present =="
+for f in CLAUDE.md.template settings.json.template global-CLAUDE.md.template \
+         core/USER.md.template core/rules.md.template core/AGENTS.md.template \
+         core/MEMORY.md.template core/LEARNINGS.md.template core/warm/decisions.md.template \
+         core/hot/recent.md.template core/hot/handoff.md.template tools/TOOLS.md.template; do
+  [ -f "$KIT/templates/$f" ] && ok "$f" || bad "missing template $f"
+done
+
+echo "== 2. settings.json template is valid JSON =="
+python3 -c "import json;json.load(open('$KIT/templates/settings.json.template'))" 2>/dev/null \
+  && ok "valid JSON" || bad "invalid settings.json.template"
+
+echo "== 3. Syntax: node + bash =="
+for m in "$KIT"/hooks/*.mjs "$KIT"/scripts/*.mjs; do
+  node --check "$m" 2>/dev/null && ok "node $(basename "$m")" || bad "node --check $(basename "$m")"
+done
+for s in "$KIT"/hooks/*.sh "$KIT"/scripts/*.sh "$KIT"/install.sh "$KIT"/cron/install-cron.sh; do
+  bash -n "$s" 2>/dev/null && ok "bash -n $(basename "$s")" || bad "bash -n $(basename "$s")"
+done
+
+echo "== 4. Recall: hit + no-match =="
+RT="$(mktemp -d)"; mkdir -p "$RT/.claude/core/warm" "$RT/.claude/core/hot"
+printf '# MEMORY\n\n## Widget decision\nWe standardized on gizmo widgets.\n' > "$RT/.claude/core/MEMORY.md"
+OUT="$(echo '{"prompt":"what did we decide about widgets and gizmos?"}' | CLAUDE_PROJECT_DIR="$RT" node "$KIT/hooks/local-recall.mjs")"
+echo "$OUT" | grep -q 'Widget decision' && ok "recall hit" || bad "recall did not surface the note"
+EMPTY="$(echo '{"prompt":"zzz qqq"}' | CLAUDE_PROJECT_DIR="$RT" node "$KIT/hooks/local-recall.mjs")"
+[ -z "$EMPTY" ] && ok "no-match empty" || bad "no-match should be empty"
+rm -rf "$RT"
+
+echo "== 5. Full install produces a valid agent =="
+TH="$(mktemp -d)"
+printf '\n\n\n\n\n\n\n\n\n%s\n\nn\n' "$TH/agents" | HOME="$TH" bash "$KIT/install.sh" >/dev/null 2>&1
+A="$TH/agents/assistant/.claude"
+[ -f "$A/CLAUDE.md" ] && ok "agent scaffolded" || bad "install did not scaffold"
+if grep -rq '{{' "$A"/*.md "$A"/core 2>/dev/null; then bad "unfilled placeholders remain"; else ok "no unfilled placeholders"; fi
+python3 -c "import json;json.load(open('$A/settings.json'))" 2>/dev/null && ok "agent settings.json valid" || bad "agent settings.json invalid"
+[ -f "$A/hooks/local-recall.mjs" ] && ok "recall hook installed" || bad "recall hook missing"
+[ -x "$A/scripts/rotate-warm.sh" ] && ok "rotation script executable" || bad "rotation script not executable"
+rm -rf "$TH"
+
+echo "== 6. No server / EdgeLab traces outside optional/ =="
+if grep -rniE 'telegram|gateway|systemd|g-?brain|swarm|dashi|qwwiwi|edgelab|:8768|:1933|167\.172' \
+     "$KIT" --include='*.md' --include='*.sh' --include='*.mjs' --include='*.json' 2>/dev/null \
+   | grep -vE '/optional/|/tests/run-tests.sh|/skills/deep-research/|/skills/skill-creator/|no server|without any server|REDACTED' \
+   | grep -q .; then
+  bad "server/EdgeLab term leaked (see grep above)"
+  grep -rniE 'telegram|gateway|systemd|g-?brain|swarm|dashi|qwwiwi|edgelab|:8768|:1933|167\.172' \
+     "$KIT" --include='*.md' --include='*.sh' --include='*.mjs' --include='*.json' 2>/dev/null \
+   | grep -vE '/optional/|/tests/run-tests.sh|/skills/deep-research/|/skills/skill-creator/|no server|without any server|REDACTED' | head
+else
+  ok "clean"
+fi
+
+echo
+echo "== $PASS passed, $FAIL failed =="
+[ "$FAIL" -eq 0 ]

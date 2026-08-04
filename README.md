@@ -78,5 +78,5 @@ Your agent loads its identity and memory automatically. Talk to it. It remembers
 
 ---
 
-*Based on the EdgeLab community canon for setting up a Claude Code agent from zero, localized to run
-without any server, gateway, or hosting.*
+*Built on Anthropic's Claude Code memory patterns and community best practices for setting up an
+agent from zero — localized to run without any server or hosting.*

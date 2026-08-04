@@ -127,5 +127,5 @@ assistant-strategist-coach — so you can see the finished shape before building
   scripts/                 memory maintenance
 ```
 
-*This architecture follows the EdgeLab community canon for a from-zero Claude Code agent, localized to
-run with no server, gateway, or hosting of any kind.*
+*This architecture follows Anthropic's Claude Code memory patterns and community best practices for a
+from-zero agent, localized to run with no server or hosting of any kind.*

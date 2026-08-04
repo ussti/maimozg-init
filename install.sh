@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Local Agent Kit — installer.
 # Scaffolds ONE local Claude Code agent from the templates: global rules + identity +
-# 4-layer memory + hooks + rotation scripts + skills. No server, no Telegram, no tokens.
+# 4-layer memory + hooks + rotation scripts + skills. No server, no chat bridge, no tokens.
 # Interactive; re-runnable (existing agent folder is backed up, not clobbered).
 set -euo pipefail
 
