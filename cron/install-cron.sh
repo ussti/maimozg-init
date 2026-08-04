@@ -45,8 +45,14 @@ if [ "$DRY_RUN" = "--dry-run" ]; then
   exit 0
 fi
 
-# Existing crontab minus any prior block for this agent, then append the fresh block.
-EXISTING=$(crontab -l 2>/dev/null | sed "\#^$TAG START\$#,\#^$TAG END\$#d" || true)
-printf '%s\n%s\n' "$EXISTING" "$BLOCK" | sed '/^$/N;/^\n$/D' | crontab -
+# Existing crontab minus any prior block for THIS agent (exact-line awk match — no regex
+# delimiter issues; the tag contains '#', which broke a sed-based approach). Never wipes:
+# a crontab-read failure just yields an empty prior, and other agents' blocks are preserved.
+EXISTING="$(crontab -l 2>/dev/null | awk -v tag="$TAG" '
+  $0 == tag " START" { skip = 1; next }
+  $0 == tag " END"   { skip = 0; next }
+  !skip { print }
+')"
+{ [ -n "$EXISTING" ] && printf '%s\n' "$EXISTING"; printf '%s\n' "$BLOCK"; } | cat -s | crontab -
 
 echo "installed 4 memory jobs for $(basename "$(dirname "$AGENT_WS")"). Verify: crontab -l"
