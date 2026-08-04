@@ -9,8 +9,9 @@ requirements and every gotcha we hit, so an agent is built right the first time.
 
 1. **Local only.** No server, no Telegram, no G-Brain. Default recall = grep (`local-recall.mjs`).
 2. **Memory = 4 layers + local cron** (4 jobs) + self-learning. This is the whole point — keep it.
-3. **Never overwrite the global `~/.claude/CLAUDE.md` during a per-agent install** — it is shared by
-   every project. When the installer asks "overwrite global? y/N", answer **N**.
+3. **This installer sets up a WORKSPACE agent, not global.** An existing global `~/.claude/CLAUDE.md`
+   is never touched (no prompt). Global is written only once, the very first time, if none exists.
+   Each agent's own specialized identity lives in `<agent>/.claude/CLAUDE.md`.
 4. **Base dir must be an ABSOLUTE path** (e.g. `/Users/ussti/agents`). A leading `~` is NOT expanded
    at the prompt and would create a folder literally named `~`.
 5. **Skills:** the kit's neutral bundle by default. An agent that mirrors a real one (maimozg/brandmozg)
@@ -46,18 +47,15 @@ CODER_OVERLAY=<Y|N>           # Y for a developer-type agent
 
 ## Step 2 — run the installer (non-interactive)
 
-From the kit directory. The answer order is fixed: 10 identity/base answers, then **N** for the global
-overwrite *only if `~/.claude/CLAUDE.md` already exists* (it does after the first agent), then coder,
-cron (Y), OpenViking (n), Brave (n).
+From the kit directory. The answer order is fixed (14 answers, always the same — global is never
+prompted): 10 identity/base answers, then coder overlay, cron (Y), OpenViking (n), Brave (n).
 
 ```bash
 printf '%s\n' \
   "$NAME" "$ROLE" "$ROLE_DESC" "$CHARACTER" "$OPERATOR" "$ADDRESS" "$TZ" "$LANG" "$MODEL" "$BASE" \
-  "N" "$CODER_OVERLAY" "Y" "n" "n" \
+  "$CODER_OVERLAY" "Y" "n" "n" \
   | bash install.sh
 ```
-
-(If `~/.claude/CLAUDE.md` does NOT yet exist, drop the `"N"` line — the installer won't ask.)
 
 ## Step 3 — verify (all must pass; this is why agents don't need redoing)
 
@@ -126,8 +124,8 @@ Data: the second-brain library (`~/Documents/maimozg-library`) can back this age
 > Set up a workspace agent from this kit, following `WORKSPACE-SETUP.md` exactly.
 > Agent = **developer** (use the developer preset). Steps:
 > 1. Run install.sh non-interactively with the developer preset values; BASE=`/Users/ussti/agents`;
->    answer **N** to the global-overwrite prompt (do not touch my global rules); coder overlay = Y;
->    cron = Y; OpenViking = n; Brave = n.
+>    coder overlay = Y; cron = Y; OpenViking = n; Brave = n. (The installer sets up the workspace
+>    agent only; it will not touch my existing global rules.)
 > 2. Run the Step-3 verification and show me the results (hooks, cron count, a recall smoke test).
 > 3. Do NOT invent identity — leave `core/USER.md` for me, and stop before personalization so I review.
 > Report exactly what you ran and what verification returned.

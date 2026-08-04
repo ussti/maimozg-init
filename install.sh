@@ -83,28 +83,23 @@ for dp, _, files in os.walk(root):
             open(p, 'w', encoding='utf-8').write(n)
 PY
 
-# global rules (~/.claude/CLAUDE.md)
+# global rules (~/.claude/CLAUDE.md) — this installer configures a WORKSPACE agent, not global.
+# Global is written ONCE, only if absent; an existing global is never touched or even prompted for.
 mkdir -p "$HOME/.claude"
 GLOBAL="$HOME/.claude/CLAUDE.md"
-INSTALL_GLOBAL="y"
 if [ -f "$GLOBAL" ]; then
-  INSTALL_GLOBAL="$(yes_no "Global $GLOBAL exists — overwrite? (a backup is kept) y/N" 'N')"
-fi
-case "$INSTALL_GLOBAL" in
-  y|Y|yes)
-    [ -f "$GLOBAL" ] && cp "$GLOBAL" "$GLOBAL.bak_$(date +%Y%m%d_%H%M%S)"
-    cp "$T/global-CLAUDE.md.template" "$GLOBAL"
-    python3 - "$GLOBAL" <<'PY'
+  echo "  global rules already exist ($GLOBAL) — left untouched (this sets up the workspace agent only)"
+else
+  cp "$T/global-CLAUDE.md.template" "$GLOBAL"
+  python3 - "$GLOBAL" <<'PY'
 import os, sys
 KEYS = ['OPERATOR_NAME','TIMEZONE','LANGUAGE']
 p = sys.argv[1]; t = open(p, encoding='utf-8').read()
 for k in KEYS: t = t.replace('{{%s}}' % k, os.environ.get(k, ''))
 open(p, 'w', encoding='utf-8').write(t)
 PY
-    echo "  wrote global rules → $GLOBAL"
-    ;;
-  *) echo "  skipped global rules (left yours as-is)";;
-esac
+  echo "  wrote global rules → $GLOBAL (first-time; none existed)"
+fi
 
 # optional coder overlay
 CODER="$(yes_no 'Do you write code? install the coder overlay (language rules) y/N' 'N')"
