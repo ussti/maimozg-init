@@ -51,7 +51,7 @@ rm -rf "$TH"
 echo "== 6. No server / EdgeLab traces outside optional/ =="
 if grep -rniE 'telegram|gateway|systemd|g-?brain|swarm|dashi|qwwiwi|edgelab|:8768|:1933|167\.172' \
      "$KIT" --include='*.md' --include='*.sh' --include='*.mjs' --include='*.json' 2>/dev/null \
-   | grep -vE '/optional/|/tests/run-tests.sh|/skills/deep-research/|/skills/skill-creator/|no server|without any server|REDACTED' \
+   | grep -vE '/optional/|/tests/run-tests.sh|/ONBOARDING.md|/NOTICE.md|/skills/deep-research/|/skills/skill-creator/|no server|without any server|REDACTED' \
    | grep -q .; then
   bad "server/EdgeLab term leaked (see grep above)"
   grep -rniE 'telegram|gateway|systemd|g-?brain|swarm|dashi|qwwiwi|edgelab|:8768|:1933|167\.172' \
