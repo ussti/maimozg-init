@@ -1,0 +1,8 @@
+# Local Agent Kit — memory maintenance (local cron)
+# Installed by install-cron.sh. Times are local machine time.
+# {{AGENT_SCRIPTS}} = <agent>/.claude/scripts ; {{AGENT_LOG}} = <agent>/.claude/logs/memory-cron.log
+# Order matters: rotate-warm -> trim-hot -> compress-warm, then memory-rotate at night.
+30 4 * * * AGENT_WS="{{AGENT_WS}}" {{AGENT_SCRIPTS}}/rotate-warm.sh   >> {{AGENT_LOG}} 2>&1
+0  5 * * * AGENT_WS="{{AGENT_WS}}" {{AGENT_SCRIPTS}}/trim-hot.sh      >> {{AGENT_LOG}} 2>&1
+0  6 * * * AGENT_WS="{{AGENT_WS}}" {{AGENT_SCRIPTS}}/compress-warm.sh >> {{AGENT_LOG}} 2>&1
+0 21 * * * AGENT_WS="{{AGENT_WS}}" {{AGENT_SCRIPTS}}/memory-rotate.sh >> {{AGENT_LOG}} 2>&1

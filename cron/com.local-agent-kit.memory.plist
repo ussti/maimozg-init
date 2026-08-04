@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  macOS launchd template (optional — crontab via install-cron.sh is the default path).
+  This runs ONE job (rotate-warm) at 04:30. launchd ties one program to one plist, so to
+  cover all four, copy this file three more times with different Label / ProgramArguments /
+  StartCalendarInterval (trim-hot 05:00, compress-warm 06:00, memory-rotate 21:00) — or point
+  ProgramArguments at a wrapper that runs all four in order.
+  Replace {{AGENT_WS}} with the absolute path to your <agent>/.claude directory, then:
+    launchctl load ~/Library/LaunchAgents/com.local-agent-kit.memory.plist
+-->
+<plist version="1.0">
+<dict>
+  <key>Label</key>
+  <string>com.local-agent-kit.memory.rotate-warm</string>
+  <key>EnvironmentVariables</key>
+  <dict>
+    <key>AGENT_WS</key>
+    <string>{{AGENT_WS}}</string>
+  </dict>
+  <key>ProgramArguments</key>
+  <array>
+    <string>/bin/bash</string>
+    <string>{{AGENT_WS}}/scripts/rotate-warm.sh</string>
+  </array>
+  <key>StartCalendarInterval</key>
+  <dict>
+    <key>Hour</key><integer>4</integer>
+    <key>Minute</key><integer>30</integer>
+  </dict>
+  <key>StandardOutPath</key>
+  <string>{{AGENT_WS}}/logs/memory-cron.log</string>
+  <key>StandardErrorPath</key>
+  <string>{{AGENT_WS}}/logs/memory-cron.log</string>
+</dict>
+</plist>
