@@ -1,0 +1,13 @@
+# Secrets & keys — never commit
+.env
+*.key
+*.pem
+secrets/
+# Local runtime memory (users generate their own)
+**/core/hot/recent.md
+**/core/learnings/episodes.jsonl
+**/logs/
+# OS / editor cruft
+.DS_Store
+*.bak
+*.bak_*
