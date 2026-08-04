@@ -78,6 +78,24 @@ function scoreBlock(block, terms) {
   return score;
 }
 
+// Real content of a block: drop the header line, HTML comments, and italic note
+// lines. Empty template stubs (header + <!-- ... --> only) return '' and are skipped,
+// so recall never surfaces boilerplate on a fresh agent.
+function meaningful(block) {
+  return block
+    .replace(/<!--[\s\S]*?-->/g, '')
+    .split('\n')
+    .filter((l) => {
+      const t = l.trim();
+      if (!t) return false;
+      if (t.startsWith('#')) return false;      // headers
+      if (/^_.*_$/.test(t)) return false;         // italic note lines
+      return true;
+    })
+    .join(' ')
+    .trim();
+}
+
 function main() {
   const body = readStdin();
   let prompt = '';
@@ -97,7 +115,7 @@ function main() {
     const src = path.basename(file);
     for (const block of blocks(text)) {
       const score = scoreBlock(block, terms);
-      if (score > 0) hits.push({ score, recency, src, block });
+      if (score > 0 && meaningful(block)) hits.push({ score, recency, src, block });
     }
     recency -= 1; // earlier files (handoff, decisions) rank above later (archive)
   }
