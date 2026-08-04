@@ -35,7 +35,8 @@ fi
 echo "-- scaffolding $CLAUDE_DIR"
 mkdir -p "$CLAUDE_DIR"/core/warm "$CLAUDE_DIR"/core/hot "$CLAUDE_DIR"/core/learnings \
          "$CLAUDE_DIR"/tools "$CLAUDE_DIR"/hooks "$CLAUDE_DIR"/scripts "$CLAUDE_DIR"/skills \
-         "$CLAUDE_DIR"/logs/activity "$CLAUDE_DIR"/backups "$CLAUDE_DIR"/core/archive
+         "$CLAUDE_DIR"/agents "$CLAUDE_DIR"/logs/activity "$CLAUDE_DIR"/backups "$CLAUDE_DIR"/core/archive
+printf '# Subagents\n\nDrop custom subagent definitions here as `<name>.md` (YAML frontmatter: name, description, tools).\nClaude Code discovers them for the Agent tool. Empty by default.\n' > "$CLAUDE_DIR/agents/README.md"
 
 # identity + memory templates (.template suffix stripped)
 cp "$T/CLAUDE.md.template"               "$CLAUDE_DIR/CLAUDE.md"
