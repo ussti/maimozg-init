@@ -38,12 +38,6 @@ workspace agent only — it will not touch my global rules. Run the WORKSPACE-SE
 and show me the results. Leave core/USER.md for me to fill.
 ```
 
-## Prompt 3 (optional) — mirror an existing agent
-
-If you want the new agent to be a copy of a real one (its identity + skills), give the agent the
-source and ask it to localize per WORKSPACE-SETUP.md — stripping any server / inter-agent parts
-(swarm, shared brain) and keeping the loaded context clean.
-
 ---
 
 ## Order
