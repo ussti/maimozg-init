@@ -3,13 +3,26 @@
 Do these in order. Steps 1–4 are the whole setup; 5–7 are optional polish. Prefer pasting over typing?
 The two prompts in `PROMPTS.md` do steps 2 and 3 for you.
 
-## 1. Prerequisites (once per machine)
+## 1. Prepare your Mac (once)
 
-- [ ] `node --version` → 22 or newer
-- [ ] `npm install -g @anthropic-ai/claude-code`
-- [ ] `claude` → log in → `/model opus`
-- [ ] Install Superpowers:
-      `/plugin marketplace add obra/superpowers` then `/plugin install superpowers@superpowers-marketplace`
+Starting from a clean Mac? Install the basics first (skip any you already have). A modern terminal
+like [Warp](https://warp.dev) is nice but optional — the built-in Terminal works.
+
+- [ ] **Homebrew** (package manager):
+      `/bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"`
+- [ ] **Node + Git**: `brew install node git`
+      (Node runs the memory engine; Git syncs your agents to GitHub)
+
+Install **Claude Code** — the terminal agent, NOT Claude Desktop:
+
+- [ ] `curl -fsSL https://claude.ai/install.sh | bash`  (or `npm install -g @anthropic-ai/claude-code`)
+- [ ] `claude` → on first run, log in **by subscription** (Pro/Max) — not an API key
+- [ ] `/model opus`
+
+Install **Superpowers** (planning / TDD / debugging / review skills):
+
+- [ ] `claude plugin marketplace add obra/superpowers`
+- [ ] `claude plugin install superpowers@superpowers-dev`
 
 ## 2. Form your global rules (once)
 
@@ -36,6 +49,10 @@ rules (step 2) untouched.
       what makes the agent *yours*)
 - [ ] Skim `<agent>/.claude/CLAUDE.md` — adjust role/character/principles if needed
 - [ ] Start it: `cd <agent> && claude`
+
+> **Each agent is its own project.** Open the specific agent folder (`~/agents/<name>`), NOT the parent
+> `~/agents`. If you open the parent, Claude Code loads no agent identity — it's just a folder of
+> folders. In the desktop app, File → Open the exact agent folder.
 
 ## 5. Optional — add-ons (the installer now walks you through these)
 
