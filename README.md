@@ -75,6 +75,7 @@ Your agent loads its identity and memory automatically. Talk to it. It remembers
 - **`CHECKLIST.md`** — the fill-in-your-data checklist you complete after install.
 - **`examples/assistant/`** — a complete, filled reference agent (a personal
   assistant-strategist-coach) so you can see the finished shape.
+- **`PROMPTS.md`** — the two prompts to paste into Claude Code: form your global rules, then create an agent.
 - **`WORKSPACE-SETUP.md`** — the exact, repeatable procedure to stand up a workspace agent with our
   requirements baked in (invariants, per-agent presets, verification). Use this for every agent.
 - **`ONBOARDING.md`** — for whoever hands this kit out: how it fits together and how to support users.

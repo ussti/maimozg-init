@@ -1,6 +1,7 @@
 # Checklist — from clone to a working agent
 
-Do these in order. Steps 1–3 are the whole setup; 4–6 are optional polish.
+Do these in order. Steps 1–4 are the whole setup; 5–7 are optional polish. Prefer pasting over typing?
+The two prompts in `PROMPTS.md` do steps 2 and 3 for you.
 
 ## 1. Prerequisites (once per machine)
 
@@ -10,24 +11,33 @@ Do these in order. Steps 1–3 are the whole setup; 4–6 are optional polish.
 - [ ] Install Superpowers:
       `/plugin marketplace add obra/superpowers` then `/plugin install superpowers@superpowers-marketplace`
 
-## 2. Run the installer
+## 2. Form your global rules (once)
+
+Your global `~/.claude/CLAUDE.md` applies to **every** project on the machine — form it once, from who
+you are. This is a real step, not just an installer side effect.
+
+- [ ] Use **Prompt 1** in `PROMPTS.md` — it asks your name, timezone, language, role, and communication
+      style, then writes `~/.claude/CLAUDE.md` from `templates/global-CLAUDE.md.template`
+- [ ] Or edit `~/.claude/CLAUDE.md` by hand (the installer drops a basic one if none exists — personalize it)
+
+## 3. Run the installer (creates the agent)
 
 - [ ] `git clone <this-repo> local-agent-kit && cd local-agent-kit`
-- [ ] `bash install.sh`
+- [ ] `bash install.sh` — or use **Prompt 2** in `PROMPTS.md`
 - [ ] Answer the prompts: agent name, role, your name, timezone, language, model
 - [ ] Say **yes** to installing local memory cron (recommended)
 
-The installer creates your global rules (`~/.claude/CLAUDE.md`) and the agent at
-`~/agents/<name>/` (or the path you chose).
+The installer creates the agent at `~/agents/<name>/` (or the path you chose) and leaves your global
+rules (step 2) untouched.
 
-## 3. Fill in your data
+## 4. Fill in your data
 
 - [ ] Open `<agent>/.claude/core/USER.md` — complete **Profile** and **What I need** (this is
       what makes the agent *yours*)
 - [ ] Skim `<agent>/.claude/CLAUDE.md` — adjust role/character/principles if needed
 - [ ] Start it: `cd <agent> && claude`
 
-## 4. Optional — add-ons (the installer now walks you through these)
+## 5. Optional — add-ons (the installer now walks you through these)
 
 At the end of `install.sh` you're asked about **OpenViking semantic recall**, the **Brave**
 web-search plugin, and reminded of the **skill keys** below. You can also do any of them later.
@@ -41,12 +51,12 @@ Add only the keys you'll use; each skill works without its key (it just stays in
 
 Put keys in your shell profile or a per-project `.envrc` (direnv). **Never commit them.**
 
-## 5. Optional — extra skills
+## 6. Optional — extra skills
 
 - [ ] Brave web-search plugin: `/plugin marketplace add brave/brave-search-skills`
 - [ ] Browse https://skills.sh or use the `skill-finder` skill for more (prefer official + permissive)
 
-## 6. Verify it remembers
+## 7. Verify it remembers
 
 - [ ] Send the agent a message, end the session
 - [ ] Check `<agent>/.claude/core/hot/recent.md` — your turn is logged
