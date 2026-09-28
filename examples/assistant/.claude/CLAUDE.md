@@ -27,4 +27,4 @@
 @core/warm/decisions.md
 @core/hot/handoff.md
 
-_`core/AGENTS.md` and `tools/TOOLS.md` are read on demand (not `@included`) to keep context lean._
+_`tools/TOOLS.md` is read on demand (not `@included`) to keep context lean._

@@ -10,7 +10,7 @@ bad()  { FAIL=$((FAIL+1)); printf '  FAIL %s\n' "$1"; }
 
 echo "== 1. Templates present =="
 for f in CLAUDE.md.template settings.json.template global-CLAUDE.md.template \
-         core/USER.md.template core/rules.md.template core/AGENTS.md.template \
+         core/USER.md.template core/rules.md.template \
          core/MEMORY.md.template core/LEARNINGS.md.template core/warm/decisions.md.template \
          core/hot/recent.md.template core/hot/handoff.md.template tools/TOOLS.md.template; do
   [ -f "$KIT/templates/$f" ] && ok "$f" || bad "missing template $f"
@@ -46,6 +46,12 @@ if grep -rq '{{' "$A"/*.md "$A"/core 2>/dev/null; then bad "unfilled placeholder
 python3 -c "import json;json.load(open('$A/settings.json'))" 2>/dev/null && ok "agent settings.json valid" || bad "agent settings.json invalid"
 [ -f "$A/hooks/local-recall.mjs" ] && ok "recall hook installed" || bad "recall hook missing"
 [ -x "$A/scripts/rotate-warm.sh" ] && ok "rotation script executable" || bad "rotation script not executable"
+[ ! -e "$A/core/AGENTS.md" ] && ok "no AGENTS.md in the base layer" || bad "AGENTS.md installed"
+python3 - "$A/core/USER.md" <<'PY2' && ok "every USER.md heading has an onboard slot" || bad "USER.md heading without slot"
+import re, sys
+parts = re.split(r"^## ", open(sys.argv[1]).read(), flags=re.M)[1:]
+sys.exit(0 if parts and all("<!-- onboard:" in s for s in parts) else 1)
+PY2
 rm -rf "$TH"
 
 echo "== 6. No server / EdgeLab traces outside optional/ =="

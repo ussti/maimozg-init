@@ -114,7 +114,6 @@ assistant-strategist-coach — so you can see the finished shape before building
   core/
     USER.md                your profile (@include)
     rules.md               boundaries, red lines (@include)
-    AGENTS.md              models + subagents (read on demand)
     warm/decisions.md      decisions, ~14 days (@include)
     hot/handoff.md         last ~10 entries (@include)
     hot/recent.md          full journal (never loaded)

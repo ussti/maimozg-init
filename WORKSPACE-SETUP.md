@@ -72,8 +72,8 @@ Expected hooks: `PreToolUse` (block-dangerous, protect-files), `PostToolUse` (lo
 
 ## Step 4 — personalize
 
-- Fill `core/USER.md` (Profile + What I need).
-- **Mirroring a real agent:** replace `CLAUDE.md`, `core/rules.md`, `core/AGENTS.md` with the
+- Fill `core/USER.md`: one question per heading, in the `<!-- onboard: ... -->` comments.
+- **Mirroring a real agent:** replace `CLAUDE.md`, `core/rules.md` with the
   localized identity (below), stripping server bits (swarm, G-Brain, Telegram).
 - **Real agent:** copy its specialized skills into `skills/`.
 - Add any keys to `~/.zshrc`.

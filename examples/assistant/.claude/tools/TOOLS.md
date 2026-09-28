@@ -5,7 +5,7 @@ _Read on demand (not `@included`)._
 ## Workspace
 
 - `CLAUDE.md` — identity
-- `core/` — USER, rules, AGENTS, memory (warm/hot/cold)
+- `core/` — USER, rules, memory (warm/hot/cold)
 - `skills/` — curated skills
 - `hooks/` — safety, recall, handoff, self-learning
 - `scripts/` — memory maintenance
