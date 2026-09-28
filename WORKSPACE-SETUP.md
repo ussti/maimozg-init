@@ -42,18 +42,17 @@ TZ=Asia/Makassar (UTC+8)
 LANG=Russian
 MODEL=Claude Opus
 BASE=/Users/ussti/agents      # ABSOLUTE
-CODER_OVERLAY=<Y|N>           # Y for a developer-type agent
 ```
 
 ## Step 2 — run the installer (non-interactive)
 
-From the kit directory. The answer order is fixed (14 answers, always the same — global is never
-prompted): 10 identity/base answers, then coder overlay, cron (Y), OpenViking (n), Brave (n).
+From the kit directory. The answer order is fixed (13 answers, always the same — global is never
+prompted): 10 identity/base answers, then cron (Y), OpenViking (n), Brave (n).
 
 ```bash
 printf '%s\n' \
   "$NAME" "$ROLE" "$ROLE_DESC" "$CHARACTER" "$OPERATOR" "$ADDRESS" "$TZ" "$LANG" "$MODEL" "$BASE" \
-  "$CODER_OVERLAY" "Y" "n" "n" \
+  "Y" "n" "n" \
   | bash install.sh
 ```
 
@@ -72,7 +71,8 @@ Expected hooks: `PreToolUse` (block-dangerous, protect-files), `PostToolUse` (lo
 
 ## Step 4 — personalize
 
-- Fill `core/USER.md`: one question per heading, in the `<!-- onboard: ... -->` comments.
+- Run `/onboard` in the agent: it asks the `<!-- onboard: ... -->` questions one by one and
+  writes the answers in place.
 - **Mirroring a real agent:** replace `CLAUDE.md`, `core/rules.md` with the
   localized identity (below), stripping server bits (swarm, G-Brain, Telegram).
 - **Real agent:** copy its specialized skills into `skills/`.
@@ -88,7 +88,6 @@ NAME=developer
 ROLE=Coder & engineering partner
 ROLE_DESC=Full-stack engineering partner — product, architecture, code review, automation.
 CHARACTER=Pragmatic, calm, loves clean code. Executes and verifies, not just explains. Silence = bug.
-CODER_OVERLAY=Y
 ```
 Identity notes: keep maimozg's principles + style («Code is clean.», «Task closed.») and in-process
 subagent tactics (max 3). **Strip:** fleet coordinator, swarm, cross-agent delegation.
@@ -100,7 +99,6 @@ NAME=brand
 ROLE=@kris.usti producer
 ROLE_DESC=Producer/marketer for the @kris.usti blog — turns ideas into brand-voiced content.
 CHARACTER=Brand-voice-disciplined, idea-to-draft fast. Never publishes without an explicit command.
-CODER_OVERLAY=N
 ```
 Identity notes: keep brandmozg's TOV-lock discipline. **Replace G-Brain recall with the kit's
 grep-recall + writing to decisions.md/LEARNINGS.md. Strip:** swarm delegation to maimozg.
@@ -113,7 +111,6 @@ NAME=brain
 ROLE=Personal knowledge & learning assistant
 ROLE_DESC=Captures notes, builds a personal wiki, answers from it, tracks learning.
 CHARACTER=Calm, organized, cites its own notes. Honest about gaps.
-CODER_OVERLAY=N
 ```
 Data: the second-brain library (`~/Documents/maimozg-library`) can back this agent's cold memory.
 
@@ -124,7 +121,7 @@ Data: the second-brain library (`~/Documents/maimozg-library`) can back this age
 > Set up a workspace agent from this kit, following `WORKSPACE-SETUP.md` exactly.
 > Agent = **developer** (use the developer preset). Steps:
 > 1. Run install.sh non-interactively with the developer preset values; BASE=`/Users/ussti/agents`;
->    coder overlay = Y; cron = Y; OpenViking = n; Brave = n. (The installer sets up the workspace
+>    cron = Y; OpenViking = n; Brave = n. (The installer sets up the workspace
 >    agent only; it will not touch my existing global rules.)
 > 2. Run the Step-3 verification and show me the results (hooks, cron count, a recall smoke test).
 > 3. Do NOT invent identity — leave `core/USER.md` for me, and stop before personalization so I review.

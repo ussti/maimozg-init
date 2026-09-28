@@ -21,8 +21,8 @@ Claude Code loads rules from most-specific to least-specific. The kit uses two l
 More specific wins: a project rule overrides the global one. Write things once at the global level;
 specialize per agent only where they differ.
 
-An optional **coder overlay** (`~/.claude/rules/{bash,python,typescript}.md`) adds language
-conventions — enable it only if you write code.
+Per-language conventions live in `~/.claude/rules/{bash,python,typescript}.md`: every agent
+writes scripts sooner or later, so they are installed for everyone.
 
 ---
 
@@ -107,7 +107,7 @@ assistant-strategist-coach — so you can see the finished shape before building
 ```
 ~/.claude/
   CLAUDE.md                global rules (all projects)
-  rules/{bash,python,typescript}.md   optional coder overlay
+  rules/{bash,python,typescript}.md   language conventions
 
 <agent>/.claude/
   CLAUDE.md                SOUL + @includes (identity)
