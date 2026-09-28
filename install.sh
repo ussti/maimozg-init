@@ -43,7 +43,6 @@ cp "$T/CLAUDE.md.template"               "$CLAUDE_DIR/CLAUDE.md"
 cp "$T/settings.json.template"           "$CLAUDE_DIR/settings.json"
 cp "$T/core/USER.md.template"            "$CLAUDE_DIR/core/USER.md"
 cp "$T/core/rules.md.template"           "$CLAUDE_DIR/core/rules.md"
-cp "$T/core/AGENTS.md.template"          "$CLAUDE_DIR/core/AGENTS.md"
 cp "$T/core/MEMORY.md.template"          "$CLAUDE_DIR/core/MEMORY.md"
 cp "$T/core/LEARNINGS.md.template"       "$CLAUDE_DIR/core/LEARNINGS.md"
 cp "$T/core/warm/decisions.md.template"  "$CLAUDE_DIR/core/warm/decisions.md"
@@ -102,15 +101,14 @@ PY
   echo "  wrote global rules → $GLOBAL (first-time; none existed)"
 fi
 
-# optional coder overlay
-CODER="$(yes_no 'Do you write code? install the coder overlay (language rules) y/N' 'N')"
-case "$CODER" in
-  y|Y|yes)
-    mkdir -p "$HOME/.claude/rules"
-    cp "$T/global-rules/bash.md" "$T/global-rules/python.md" "$T/global-rules/typescript.md" "$HOME/.claude/rules/"
-    echo "  installed coder overlay → ~/.claude/rules/ (append coder-overlay.md into ~/.claude/CLAUDE.md if you want the coder principles)"
-    ;;
-esac
+# per-language rules: added when missing, an existing file is never overwritten
+mkdir -p "$HOME/.claude/rules"
+for f in bash python typescript; do
+  if [ ! -f "$HOME/.claude/rules/$f.md" ]; then
+    cp "$T/global-rules/$f.md" "$HOME/.claude/rules/"
+    echo "  wrote language rules → ~/.claude/rules/$f.md"
+  fi
+done
 
 # optional local cron
 CRON="$(yes_no 'Install local memory-maintenance cron now? Y/n' 'Y')"
@@ -177,5 +175,5 @@ echo "  1) Install Superpowers (once):"
 echo "       claude → /plugin marketplace add obra/superpowers → /plugin install superpowers@superpowers-marketplace"
 echo "  2) (optional) Web-search backend for deep-research:"
 echo "       /plugin marketplace add brave/brave-search-skills   (needs a free BRAVE_SEARCH_API_KEY)"
-echo "  3) Fill in your details — see CHECKLIST.md (USER.md profile, optional skill keys)."
-echo "  4) Start:  cd \"$TARGET\" && claude"
+echo "  3) Start:  cd \"$TARGET\" && claude   then type /onboard — it asks about you and fills the profile"
+echo "  4) Optional skill keys — see CHECKLIST.md."

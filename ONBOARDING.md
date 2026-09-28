@@ -15,7 +15,7 @@ page is for **you** — how it fits together, what to tell people, and how to ke
 | Layer | Where | What it does |
 |-------|-------|--------------|
 | Global rules | `~/.claude/CLAUDE.md` | one baseline for every project (language, tz, safety, style) |
-| Identity | `<agent>/.claude/CLAUDE.md` + `core/{USER,rules,AGENTS}.md` | who the agent is, who the user is |
+| Identity | `<agent>/.claude/CLAUDE.md` + `core/{USER,rules}.md` | who the agent is, who the user is |
 | Memory | `core/{warm,hot}`, `MEMORY.md`, `LEARNINGS.md` | survives `/compact`; auto-loads the top layers |
 | Recall | `hooks/local-recall.mjs` | greps the cold archive on each prompt (no server) |
 | Upkeep | `scripts/*` + local cron | keeps memory compact (deterministic, no LLM) |
@@ -28,7 +28,8 @@ page is for **you** — how it fits together, what to tell people, and how to ke
 2. `git clone <repo> && cd local-agent-kit && bash install.sh` → answer prompts. The installer ends
    with an **optional add-ons** step (OpenViking semantic recall, Brave web-search, skill keys) so the
    user reaches a complete setup in one pass — nothing important is left only in the checklist.
-3. Fill `core/USER.md`, run `cd <agent> && claude`.
+3. Run `cd <agent> && claude` and type `/onboard`: one question at a time, the answers land in
+   `core/USER.md`, the style lines of `CLAUDE.md` / `rules.md` and `tools/TOOLS.md`.
 
 `CHECKLIST.md` is their copy of this. `ARCHITECTURE.md` explains the how/why.
 
@@ -57,5 +58,5 @@ Tell people this up front so expectations are right:
 - It's a GitHub **template repo** — users click "Use this template" or clone.
 - Bundled skills (`deep-research`, `skill-creator`) are pinned copies; refresh them from upstream when
   you want (see `NOTICE.md` for sources). Plugin skills (superpowers, Brave) update themselves.
-- Run `bash tests/run-tests.sh` after any change — 36 checks cover templates, syntax, recall, a full
+- Run `bash tests/run-tests.sh` after any change — 44 checks cover templates, syntax, recall, a full
   install, and that no server traces leak in.

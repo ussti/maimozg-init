@@ -10,7 +10,7 @@ bad()  { FAIL=$((FAIL+1)); printf '  FAIL %s\n' "$1"; }
 
 echo "== 1. Templates present =="
 for f in CLAUDE.md.template settings.json.template global-CLAUDE.md.template \
-         core/USER.md.template core/rules.md.template core/AGENTS.md.template \
+         core/USER.md.template core/rules.md.template \
          core/MEMORY.md.template core/LEARNINGS.md.template core/warm/decisions.md.template \
          core/hot/recent.md.template core/hot/handoff.md.template tools/TOOLS.md.template; do
   [ -f "$KIT/templates/$f" ] && ok "$f" || bad "missing template $f"
@@ -39,13 +39,37 @@ rm -rf "$RT"
 
 echo "== 5. Full install produces a valid agent =="
 TH="$(mktemp -d)"
-printf '\n\n\n\n\n\n\n\n\n%s\n\nn\nn\nn\n' "$TH/agents" | HOME="$TH" bash "$KIT/install.sh" >/dev/null 2>&1
+printf '\n\n\n\n\n\n\n\n\n%s\nn\nn\nn\n' "$TH/agents" | HOME="$TH" bash "$KIT/install.sh" >/dev/null 2>&1
 A="$TH/agents/assistant/.claude"
 [ -f "$A/CLAUDE.md" ] && ok "agent scaffolded" || bad "install did not scaffold"
 if grep -rq '{{' "$A"/*.md "$A"/core 2>/dev/null; then bad "unfilled placeholders remain"; else ok "no unfilled placeholders"; fi
 python3 -c "import json;json.load(open('$A/settings.json'))" 2>/dev/null && ok "agent settings.json valid" || bad "agent settings.json invalid"
 [ -f "$A/hooks/local-recall.mjs" ] && ok "recall hook installed" || bad "recall hook missing"
 [ -x "$A/scripts/rotate-warm.sh" ] && ok "rotation script executable" || bad "rotation script not executable"
+[ ! -e "$A/core/AGENTS.md" ] && ok "no AGENTS.md in the base layer" || bad "AGENTS.md installed"
+python3 - "$A/core/USER.md" <<'PY2' && ok "every USER.md heading has an onboard slot" || bad "USER.md heading without slot"
+import re, sys
+parts = re.split(r"^## ", open(sys.argv[1]).read(), flags=re.M)[1:]
+sys.exit(0 if parts and all("<!-- onboard:" in s for s in parts) else 1)
+PY2
+G="$TH/.claude"
+grep -q '^## Git' "$G/CLAUDE.md" && grep -q '^## Code style' "$G/CLAUDE.md" \
+  && ok "global rules carry git + code style" || bad "global rules miss git/code style"
+[ -f "$G/rules/python.md" ] && [ -f "$G/rules/bash.md" ] && [ -f "$G/rules/typescript.md" ] \
+  && ok "language rules installed" || bad "language rules missing"
+OS="$A/skills/onboard/onboard_slots.py"
+[ -f "$A/skills/onboard/SKILL.md" ] && [ -f "$OS" ] && ok "onboard skill installed" || bad "onboard skill missing"
+N="$(cd "$A/.." && python3 "$OS" list | python3 -c 'import json,sys;print(len(json.load(sys.stdin)))')"
+[ "$N" = "10" ] && ok "onboard lists 10 slots" || bad "onboard lists $N slots, expected 10"
+echo "- Test profile line" | (cd "$A/.." && python3 "$OS" fill core/USER.md#profile) \
+  && grep -q 'Test profile line' "$A/core/USER.md" && ok "onboard fill writes the answer" \
+  || bad "onboard fill failed"
+N2="$(python3 "$OS" list --root "$A" | python3 -c 'import json,sys;print(len(json.load(sys.stdin)))')"
+[ "$N2" = "9" ] && ok "filled slot is closed" || bad "after fill $N2 slots, expected 9"
+RC=0; printf 'key sk-%s\n' "abcdefghijklmnopqrstuvwxyz0123" \
+  | python3 "$OS" fill tools/TOOLS.md#services --root "$A" 2>/dev/null || RC=$?
+[ "$RC" = "3" ] && ! grep -q 'abcdefghijklmnop' "$A/tools/TOOLS.md" \
+  && ok "onboard refuses a key" || bad "onboard accepted a key (rc=$RC)"
 rm -rf "$TH"
 
 echo "== 6. No server / EdgeLab traces outside optional/ =="

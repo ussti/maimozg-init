@@ -45,10 +45,10 @@ rules (step 2) untouched.
 
 ## 4. Fill in your data
 
-- [ ] Open `<agent>/.claude/core/USER.md` — complete **Profile** and **What I need** (this is
-      what makes the agent *yours*)
-- [ ] Skim `<agent>/.claude/CLAUDE.md` — adjust role/character/principles if needed
 - [ ] Start it: `cd <agent> && claude`
+- [ ] Type `/onboard` — it asks one question at a time (profile, goals, style, services) and
+      writes the answers into USER.md, CLAUDE.md, rules.md and TOOLS.md (this is what makes the
+      agent *yours*). Skip anything; re-run `/onboard` later to answer the rest
 
 > **Each agent is its own project.** Open the specific agent folder (`~/agents/<name>`), NOT the parent
 > `~/agents`. If you open the parent, Claude Code loads no agent identity — it's just a folder of

@@ -8,7 +8,6 @@ A filled reference agent so you can see the finished shape before building your 
   CLAUDE.md              filled SOUL (role, character, principles)
   core/USER.md           a completed operator profile
   core/rules.md          boundaries
-  core/AGENTS.md         models + recall config
   core/warm/decisions.md two seeded decisions
   core/hot/handoff.md    one seeded session entry
   core/MEMORY.md         a seeded topic index
