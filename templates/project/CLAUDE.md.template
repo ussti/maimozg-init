@@ -1,0 +1,22 @@
+# {{PROJECT_NAME}}
+
+_Project instructions. Your profile, global rules and shared lessons load from
+`~/.claude/CLAUDE.md`; this file adds what is specific to this project._
+
+## Goal
+
+<!-- What this project is for and what "done" looks like, in two or three lines. -->
+
+## Stack
+
+<!-- Languages, frameworks, services, how to run and test it. -->
+
+## Conventions
+
+<!-- Project rules that differ from the global ones: branches, style, deploy. -->
+
+## Memory
+
+- `.claude/core/warm/decisions.md` — decisions of the last ~14 days, loaded every session
+- `.claude/core/hot/handoff.md` — where the last sessions stopped, loaded every session
+- `.claude/core/MEMORY.md` — index of archived decisions, read on demand

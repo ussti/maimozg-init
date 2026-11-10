@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+# agent-kit: project commands of the Local Agent Kit (new, list). See --help.
+set -euo pipefail
+
+AK="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+SCAFFOLD="$AK/scripts/project-scaffold.py"
+[ -f "$SCAFFOLD" ] || { echo "agent-kit: $SCAFFOLD missing; re-run install.sh" >&2; exit 1; }
+exec python3 "$SCAFFOLD" "$@"

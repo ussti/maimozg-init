@@ -14,12 +14,13 @@ for f in global/CLAUDE.md.template global/claude-block.md global/rules.md.templa
          CLAUDE.md.template settings.json.template \
          core/USER.md.template core/rules.md.template \
          core/MEMORY.md.template core/LEARNINGS.md.template core/warm/decisions.md.template \
-         core/hot/recent.md.template core/hot/handoff.md.template tools/TOOLS.md.template; do
+         core/hot/recent.md.template core/hot/handoff.md.template tools/TOOLS.md.template \
+         project/CLAUDE.md.template project/settings.json; do
   [ -f "$KIT/templates/$f" ] && ok "$f" || bad "missing template $f"
 done
 
 echo "== 2. settings templates are valid JSON =="
-for j in global/settings.json settings.json.template; do
+for j in global/settings.json project/settings.json settings.json.template; do
   python3 -c "import json,sys;json.load(open(sys.argv[1]))" "$KIT/templates/$j" 2>/dev/null \
     && ok "valid JSON $j" || bad "invalid $j"
 done
@@ -28,7 +29,7 @@ echo "== 3. Syntax: node + bash =="
 for m in "$KIT"/hooks/*.mjs "$KIT"/scripts/*.mjs; do
   node --check "$m" 2>/dev/null && ok "node $(basename "$m")" || bad "node --check $(basename "$m")"
 done
-for s in "$KIT"/hooks/*.sh "$KIT"/scripts/*.sh "$KIT"/install.sh "$KIT"/cron/install-cron.sh; do
+for s in "$KIT"/hooks/*.sh "$KIT"/scripts/*.sh "$KIT"/bin/agent-kit "$KIT"/install.sh "$KIT"/cron/install-cron.sh; do
   bash -n "$s" 2>/dev/null && ok "bash -n $(basename "$s")" || bad "bash -n $(basename "$s")"
 done
 

@@ -113,6 +113,15 @@ VARS=(--var "OPERATOR_NAME=$NAME" --var "OPERATOR_ADDRESS=$ADDRESS"
 kc render "$T/core/USER.md.template" "$STAGE/core/USER.md" "${VARS[@]}"
 kc render "$T/global/rules.md.template" "$STAGE/core/rules.md" "${VARS[@]}"
 kc render "$T/global/TOOLS.md.template" "$STAGE/tools/TOOLS.md" "${VARS[@]}"
+# project command and the templates it scaffolds from
+mkdir -p "$STAGE/bin" "$STAGE/templates/project" "$STAGE/templates/core/warm" \
+  "$STAGE/templates/core/hot"
+cp -p "$KIT_DIR/bin/agent-kit" "$STAGE/bin/agent-kit"
+cp -p "$T/project/CLAUDE.md.template" "$T/project/settings.json" "$STAGE/templates/project/"
+cp -p "$T/core/MEMORY.md.template" "$STAGE/templates/core/"
+cp -p "$T/core/warm/decisions.md.template" "$STAGE/templates/core/warm/"
+cp -p "$T/core/hot/recent.md.template" "$T/core/hot/handoff.md.template" \
+  "$STAGE/templates/core/hot/"
 
 # ---- payload and core: kit-owned files upgrade, edited ones are kept
 say "-- installing into $AK"
@@ -121,6 +130,8 @@ kc install-tree "$STAGE/hooks" "$AK/hooks" --manifest "$MANIFEST"
 kc install-tree "$STAGE/scripts" "$AK/scripts" --manifest "$MANIFEST"
 kc install-tree "$STAGE/core" "$AK/core" --manifest "$MANIFEST"
 kc install-tree "$STAGE/tools" "$AK/tools" --manifest "$MANIFEST"
+kc install-tree "$STAGE/bin" "$AK/bin" --manifest "$MANIFEST"
+kc install-tree "$STAGE/templates" "$AK/templates" --manifest "$MANIFEST"
 
 # data the agent writes: created once, never replaced
 mkdir -p "$AK/core/learnings"
@@ -181,5 +192,7 @@ say "Next:"
 say "  1) Superpowers (once, inside claude):"
 say "       /plugin marketplace add obra/superpowers"
 say "       /plugin install superpowers@superpowers-marketplace"
-say "  2) Open any project in claude and type /onboard -- it fills your profile"
-say "  3) Optional skill keys: see CHECKLIST.md"
+say "  2) Give a project its memory (run inside the project folder):"
+say "       \"\$HOME/.claude/agent-kit/bin/agent-kit\" new ."
+say "  3) Open the project in claude and type /onboard -- it fills your profile"
+say "  4) Optional skill keys: see CHECKLIST.md"

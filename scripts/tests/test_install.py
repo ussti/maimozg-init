@@ -68,7 +68,12 @@ class FreshInstallTests(InstallCase):
         for rel in ("core/USER.md", "core/rules.md", "core/LEARNINGS.md",
                     "core/learnings/episodes.jsonl", "tools/TOOLS.md", "VERSION",
                     "manifest.json", "hooks/block-dangerous.sh", "scripts/policy-hooks.py",
-                    "scripts/kit-config.py", "scripts/memory-files.py"):
+                    "scripts/kit-config.py", "scripts/memory-files.py",
+                    "scripts/project-scaffold.py", "templates/project/CLAUDE.md.template",
+                    "templates/project/settings.json", "templates/core/MEMORY.md.template",
+                    "templates/core/warm/decisions.md.template",
+                    "templates/core/hot/handoff.md.template",
+                    "templates/core/hot/recent.md.template", "bin/agent-kit"):
             self.assertTrue((self.ak / rel).is_file(), rel)
         self.assertEqual((self.ak / "VERSION").read_text(), (KIT / "VERSION").read_text())
         for name in SKILLS:
@@ -93,6 +98,7 @@ class FreshInstallTests(InstallCase):
         self.install()
         for hook in ("block-dangerous.sh", "protect-files.sh"):
             self.assertTrue(os.access(self.ak / "hooks" / hook, os.X_OK), hook)
+        self.assertTrue(os.access(self.ak / "bin" / "agent-kit", os.X_OK))
         cmds = self.commands()
         self.assertIn('"$HOME/.claude/agent-kit/hooks/block-dangerous.sh"', cmds)
         self.assertIn('"$HOME/.claude/agent-kit/hooks/protect-files.sh"', cmds)
