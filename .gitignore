@@ -11,3 +11,6 @@ secrets/
 .DS_Store
 *.bak
 *.bak_*
+# Python bytecode
+__pycache__/
+*.pyc

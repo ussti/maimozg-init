@@ -55,7 +55,7 @@ cp "$T/tools/TOOLS.md.template"          "$CLAUDE_DIR/tools/TOOLS.md"
 
 # code: hooks, rotation scripts, skills (self-contained copies)
 cp "$KIT_DIR"/hooks/*.sh "$KIT_DIR"/hooks/*.mjs "$CLAUDE_DIR/hooks/" 2>/dev/null || true
-cp "$KIT_DIR"/scripts/*.sh "$KIT_DIR"/scripts/*.mjs "$CLAUDE_DIR/scripts/" 2>/dev/null || true
+cp "$KIT_DIR"/scripts/*.sh "$KIT_DIR"/scripts/*.mjs "$KIT_DIR"/scripts/*.py "$CLAUDE_DIR/scripts/" 2>/dev/null || true
 cp -R "$KIT_DIR"/skills/. "$CLAUDE_DIR/skills/"
 chmod +x "$CLAUDE_DIR"/hooks/*.sh "$CLAUDE_DIR"/scripts/*.sh 2>/dev/null || true
 find "$CLAUDE_DIR/skills" -name '*.sh' -exec chmod +x {} + 2>/dev/null || true

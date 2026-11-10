@@ -1,51 +1,22 @@
 #!/usr/bin/env bash
-# precompact-backup.sh -- canonical R9 reversibility-impl hook.
-# Copies the conversation transcript to off-session storage before Claude Code
-# compacts it. Non-blocking (always exit 0) — backup is best-effort, never
-# blocks compaction.
+# Hook: PreCompact -- copy the transcript to private storage before compaction.
 #
-# Input: PreCompact JSON via stdin with session_id, transcript_path, trigger.
-# Output: $BACKUP_DIR/$trigger-$session_id-$timestamp.jsonl
-# Retention: keep last 60 files (~30 days at typical compaction frequency).
+# Input: PreCompact JSON on stdin (session_id, transcript_path, trigger).
+# Output: $BACKUP_DIR/<trigger>-<session>-<utc>.jsonl, mode 600, dir 700.
+# Retention: newest 60 files. Logic lives in scripts/memory-files.py.
+# Best-effort: never blocks compaction, always exits 0.
 set -euo pipefail
 
-BACKUP_DIR="${BACKUP_DIR:-$CLAUDE_PROJECT_DIR/.claude/backups/transcripts}"
-LOG_FILE="$CLAUDE_PROJECT_DIR/.claude/logs/precompact-backup.log"
-RETENTION=60
+HOOK_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+HELPER="$HOOK_DIR/../scripts/memory-files.py"
+WORKSPACE="${CLAUDE_PROJECT_DIR:-$PWD}/.claude"
 
-mkdir -p "$BACKUP_DIR" "$(dirname "$LOG_FILE")"
+[ -f "$HELPER" ] || exit 0
+command -v python3 >/dev/null 2>&1 || exit 0
 
-log() {
-    echo "[$(date -u +%Y-%m-%dT%H:%M:%SZ)] $*" >> "$LOG_FILE" 2>/dev/null || true
-}
-
-INPUT=$(cat)
-TRANSCRIPT=$(echo "$INPUT" | jq -r '.transcript_path // empty')
-SESSION=$(echo "$INPUT" | jq -r '.session_id // "unknown"')
-TRIGGER=$(echo "$INPUT" | jq -r '.trigger // "unknown"')
-
-if [ -z "$TRANSCRIPT" ] || [ ! -f "$TRANSCRIPT" ]; then
-    log "skip: transcript_path missing or not a file ($TRANSCRIPT)"
-    exit 0
+ARGS=(precompact --workspace "$WORKSPACE")
+if [ -n "${BACKUP_DIR:-}" ]; then
+  ARGS+=(--backup-dir "$BACKUP_DIR")
 fi
-
-TS=$(date -u +%Y%m%dT%H%M%SZ)
-DEST="$BACKUP_DIR/${TRIGGER}-${SESSION}-${TS}.jsonl"
-
-if cp "$TRANSCRIPT" "$DEST" 2>/dev/null; then
-    SIZE=$(wc -c < "$DEST" | tr -d ' ')
-    log "ok: $TRIGGER session=$SESSION size=${SIZE}B -> $(basename "$DEST")"
-else
-    log "fail: cp $TRANSCRIPT -> $DEST"
-fi
-
-COUNT=$(find "$BACKUP_DIR" -maxdepth 1 -name '*.jsonl' -type f 2>/dev/null | wc -l)
-if [ "$COUNT" -gt "$RETENTION" ]; then
-    REMOVE=$((COUNT - RETENTION))
-    find "$BACKUP_DIR" -maxdepth 1 -name '*.jsonl' -type f -printf '%T@ %p\n' \
-        | sort -n | head -n "$REMOVE" | awk '{print $2}' \
-        | xargs -r rm -f
-    log "retention: pruned $REMOVE old transcript(s)"
-fi
-
+python3 "$HELPER" "${ARGS[@]}" || true
 exit 0

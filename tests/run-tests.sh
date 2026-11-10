@@ -46,6 +46,7 @@ if grep -rq '{{' "$A"/*.md "$A"/core "$A"/tools 2>/dev/null; then bad "unfilled 
 python3 -c "import json;json.load(open('$A/settings.json'))" 2>/dev/null && ok "agent settings.json valid" || bad "agent settings.json invalid"
 [ -f "$A/hooks/local-recall.mjs" ] && ok "recall hook installed" || bad "recall hook missing"
 [ -x "$A/scripts/rotate-warm.sh" ] && ok "rotation script executable" || bad "rotation script not executable"
+[ -f "$A/scripts/memory-files.py" ] && ok "memory helper installed" || bad "memory helper missing"
 [ ! -e "$A/core/AGENTS.md" ] && ok "no AGENTS.md in the base layer" || bad "AGENTS.md installed"
 python3 - "$A/core/USER.md" <<'PY2' && ok "every USER.md heading has a slot or a default" || bad "USER.md heading is empty"
 import re, sys
@@ -87,7 +88,7 @@ fi
 
 echo "== 7. Memory script unit tests =="
 if python3 -m unittest discover -s "$KIT/scripts/tests" -q >/dev/null 2>&1; then
-  ok "memory-rotate + rotate-warm unit tests"
+  ok "memory script unit tests (rotate, warm, memory-files)"
 else
   bad "memory script unit tests (run: python3 -m unittest discover -s scripts/tests)"
 fi
