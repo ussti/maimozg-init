@@ -5,18 +5,27 @@ Every file the kit touches outside its own payload goes through this helper,
 so reinstalling and upgrading never clobber the operator's own content.
 
 Subcommands:
-    merge-settings SETTINGS FRAGMENT --manifest M
+    merge-settings SETTINGS FRAGMENT --manifest M [--check]
         Merge kit hooks / permissions / env from FRAGMENT into SETTINGS.
         Handlers the kit added last time (recorded in M) are removed first,
         so a changed command never leaves an obsolete hook behind. Unrelated
         settings and handlers are preserved byte-for-byte in meaning.
-    marker-block FILE CONTENT_FILE [--name agent-kit]
+    marker-block FILE CONTENT_FILE [--name agent-kit] [--check]
         Insert or replace one marked block in FILE. Markers sit on their own
         lines. Duplicate, reversed or unpaired markers -> error, no write.
+    --check on either: validate the inputs exactly as a real run would and
+        write nothing, so an installer can refuse before it touches anything.
     install-file SRC DST --manifest M
         Copy a kit file. Missing -> copy. Unchanged since the kit wrote it ->
         upgrade. Edited by the operator -> keep and report "modified".
         Present but never written by the kit -> keep and report "foreign".
+    install-tree SRC DST --manifest M [--unit]
+        install-file for every regular file under SRC (symlinks skipped).
+        --unit: DST is one skill; if it exists, holds no kit-recorded file and
+        differs from SRC, it belongs to someone else and is left whole.
+    render SRC OUT [--var NAME=value ...]
+        Fill {{NAME}} placeholders literally. A placeholder left without a
+        value -> refused, OUT not written.
 
 Exit codes: 0 = done (including "nothing to change"), 1 = refused (malformed
 input, conflicting markers); on 1 nothing is written. Every changed file gets
@@ -29,6 +38,7 @@ import argparse
 import hashlib
 import json
 import os
+import re
 import sys
 import tempfile
 import time
@@ -261,10 +271,17 @@ def add_registration(settings: Dict[str, Any], reg: Registration) -> bool:
     return True
 
 
-def merge_settings(settings_path: Path, fragment_path: Path, manifest_path: Path) -> int:
-    """Body of merge-settings."""
+def merge_settings(settings_path: Path, fragment_path: Path, manifest_path: Path,
+                   check: bool = False) -> int:
+    """Body of merge-settings. check=True only validates the inputs, writes nothing."""
     fragment = load_json_object(fragment_path, missing_ok=False)
     check_shape(fragment, fragment_path.name)
+    if check:
+        check_shape(load_json_object(settings_path, missing_ok=True), settings_path.name)
+        if manifest_path.exists():
+            Manifest.load(manifest_path)
+        print(f"settings {settings_path.name}: ok")
+        return OK
     with manifest_lock(manifest_path):
         manifest = Manifest.load(manifest_path)
         settings = load_json_object(settings_path, missing_ok=True)
@@ -407,8 +424,8 @@ def replace_block(text: str, body: str, name: str) -> str:
     return "".join(lines[:start]) + block_text + tail
 
 
-def marker_block(target: Path, content_file: Path, name: str) -> int:
-    """Body of marker-block."""
+def marker_block(target: Path, content_file: Path, name: str, check: bool = False) -> int:
+    """Body of marker-block. check=True only validates the markers, writes nothing."""
     body = content_file.read_text(encoding="utf-8")
     raw = target.read_bytes() if target.exists() else b""
     try:
@@ -416,6 +433,9 @@ def marker_block(target: Path, content_file: Path, name: str) -> int:
     except UnicodeDecodeError as exc:
         raise Refused(f"{target.name} is not UTF-8; left untouched") from exc
     new = replace_block(text, body, name)
+    if check:
+        print(f"{target.name}: block '{name}' ok")
+        return OK
     if new == text:
         print(f"{target.name}: block '{name}' unchanged")
         return OK
@@ -428,36 +448,169 @@ def marker_block(target: Path, content_file: Path, name: str) -> int:
 # --------------------------------------------------------------- install-file
 
 
-def install_file(src: Path, dst: Path, manifest_path: Path) -> int:
-    """Body of install-file. Prints one status word: new|upgraded|same|modified|foreign."""
+STATUSES = ("new", "upgraded", "same", "modified", "foreign")
+OWNED_STATUSES = ("new", "upgraded", "same")
+
+
+def install_one(src: Path, dst: Path, manifest: Manifest) -> str:
+    """Install one file under an already held manifest lock; return its status."""
     data = src.read_bytes()
     digest = sha256(data)
+    mode = (src.stat().st_mode & 0o777) | 0o600
+    recorded = manifest.files.get(key_for(dst))
+    if dst.is_symlink() or (dst.exists() and not dst.is_file()):
+        return "foreign"
+    if not dst.exists():
+        atomic_write(dst, data, backup=False)
+        os.chmod(str(dst), mode)
+        status = "new"
+    else:
+        current = sha256(dst.read_bytes())
+        if current == digest:
+            status = "same"
+        elif recorded is None:
+            return "foreign"
+        elif current == recorded:
+            atomic_write(dst, data)
+            os.chmod(str(dst), mode)
+            status = "upgraded"
+        else:
+            return "modified"
+    manifest.files[key_for(dst)] = digest
+    return status
+
+
+def install_file(src: Path, dst: Path, manifest_path: Path) -> int:
+    """Body of install-file. Prints one status word: new|upgraded|same|modified|foreign."""
     with manifest_lock(manifest_path):
         manifest = Manifest.load(manifest_path)
-        key = key_for(dst)
-        recorded = manifest.files.get(key)
-        if dst.is_symlink() or (dst.exists() and not dst.is_file()):
-            status = "foreign"
-        elif not dst.exists():
-            atomic_write(dst, data, backup=False)
-            os.chmod(str(dst), (src.stat().st_mode & 0o777) | 0o600)
-            status = "new"
-        else:
-            current = sha256(dst.read_bytes())
-            if current == digest:
-                status = "same"
-            elif recorded is None:
-                status = "foreign"
-            elif current == recorded:
-                atomic_write(dst, data)
-                os.chmod(str(dst), (src.stat().st_mode & 0o777) | 0o600)
-                status = "upgraded"
-            else:
-                status = "modified"
-        if status in ("new", "upgraded", "same"):
-            manifest.files[key] = digest
+        status = install_one(src, dst, manifest)
+        if status in OWNED_STATUSES:
             manifest.save()
     print(f"{status} {dst}")
+    return OK
+
+
+# --------------------------------------------------------------- install-tree
+
+
+def tree_files(src: Path) -> List[Path]:
+    """Regular files under src, relative and sorted; symlinks are skipped."""
+    out: List[Path] = []
+    for dirpath, dirnames, filenames in os.walk(str(src)):
+        base = Path(dirpath)
+        dirnames[:] = sorted(d for d in dirnames if not (base / d).is_symlink())
+        for name in sorted(filenames):
+            path = base / name
+            if path.is_file() and not path.is_symlink():
+                out.append(path.relative_to(src))
+    return out
+
+
+def crosses_symlink(root: Path, rel: Path) -> bool:
+    """True when root or a directory between root and root/rel is a symlink."""
+    probe = root
+    if probe.is_symlink():
+        return True
+    for part in rel.parts[:-1]:
+        probe = probe / part
+        if probe.is_symlink():
+            return True
+    return False
+
+
+def unit_entries(root: Path) -> List[Path]:
+    """Every non-directory entry under root, symlinks included, relative and sorted."""
+    out: List[Path] = []
+    for dirpath, dirnames, filenames in os.walk(str(root)):
+        base = Path(dirpath)
+        links = [d for d in dirnames if (base / d).is_symlink()]
+        dirnames[:] = [d for d in dirnames if d not in links]
+        out.extend((base / name).relative_to(root) for name in filenames + links)
+    return sorted(out)
+
+
+def foreign_unit(src: Path, dst: Path, rels: List[Path], manifest: Manifest) -> bool:
+    """A present unit the kit never wrote is someone else's.
+
+    The one exception is an exact copy of the kit unit (same file set, same bytes),
+    e.g. left by an interrupted install: adopting it overwrites nothing of theirs.
+    """
+    if dst.is_symlink() or (dst.exists() and not dst.is_dir()):
+        return True
+    if not dst.exists():
+        return False
+    if any(key_for(dst / rel) in manifest.files for rel in rels):
+        return False
+    if unit_entries(dst) != sorted(rels):
+        return True
+    for rel in rels:
+        target = dst / rel
+        if crosses_symlink(dst, rel) or not target.is_file() or target.is_symlink():
+            return True
+        if sha256(target.read_bytes()) != sha256((src / rel).read_bytes()):
+            return True
+    return False
+
+
+def install_tree(src: Path, dst: Path, manifest_path: Path, unit: bool) -> int:
+    """Body of install-tree: install every file of src under dst.
+
+    With unit=True the directory is one skill: when it already exists, was never
+    written by the kit and differs from the kit copy, it is left whole.
+    """
+    if not src.is_dir():
+        raise Refused(f"{src.name} is not a directory")
+    rels = tree_files(src)
+    counts = {status: 0 for status in STATUSES}
+    with manifest_lock(manifest_path):
+        manifest = Manifest.load(manifest_path)
+        if unit and foreign_unit(src, dst, rels, manifest):
+            print(f"foreign {dst} (kept whole)")
+            return OK
+        for rel in rels:
+            target = dst / rel
+            status = "foreign" if crosses_symlink(dst, rel) else install_one(src / rel, target,
+                                                                             manifest)
+            counts[status] += 1
+            if status in ("modified", "foreign"):
+                print(f"{status} {target}")
+        manifest.save()
+    summary = ", ".join(f"{status} {counts[status]}" for status in STATUSES)
+    print(f"tree {dst}: {summary}")
+    return OK
+
+
+# --------------------------------------------------------------------- render
+
+PLACEHOLDER = re.compile(r"\{\{([A-Z][A-Z0-9_]*)\}\}")
+VAR_NAME = re.compile(r"^[A-Z][A-Z0-9_]*$")
+
+
+def parse_vars(pairs: List[str]) -> Dict[str, str]:
+    """Turn NAME=value pairs into a dict; refuse malformed names."""
+    out: Dict[str, str] = {}
+    for pair in pairs:
+        name, sep, value = pair.partition("=")
+        if not sep or not VAR_NAME.match(name):
+            raise Refused(f"bad --var '{name}': expected NAME=value with an upper-case NAME")
+        if PLACEHOLDER.search(value):
+            raise Refused(f"--var {name} value contains a placeholder")
+        out[name] = value
+    return out
+
+
+def render(src: Path, out: Path, pairs: List[str]) -> int:
+    """Body of render: fill {{NAME}} placeholders literally; leftovers refuse."""
+    values = parse_vars(pairs)
+    text = src.read_text(encoding="utf-8")
+    result = PLACEHOLDER.sub(lambda m: values.get(m.group(1), m.group(0)), text)
+    left = sorted(set(PLACEHOLDER.findall(result)))
+    if left:
+        raise Refused(f"{src.name}: no value for {', '.join(left)}")
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(result, encoding="utf-8")
+    os.chmod(str(out), (src.stat().st_mode & 0o777) | 0o600)
     return OK
 
 
@@ -472,14 +625,25 @@ def build_parser() -> argparse.ArgumentParser:
     merge.add_argument("settings", type=Path)
     merge.add_argument("fragment", type=Path)
     merge.add_argument("--manifest", type=Path, required=True)
+    merge.add_argument("--check", action="store_true")
     block = sub.add_parser("marker-block")
     block.add_argument("file", type=Path)
     block.add_argument("content_file", type=Path)
     block.add_argument("--name", default="agent-kit")
+    block.add_argument("--check", action="store_true")
     inst = sub.add_parser("install-file")
     inst.add_argument("src", type=Path)
     inst.add_argument("dst", type=Path)
     inst.add_argument("--manifest", type=Path, required=True)
+    tree = sub.add_parser("install-tree")
+    tree.add_argument("src", type=Path)
+    tree.add_argument("dst", type=Path)
+    tree.add_argument("--manifest", type=Path, required=True)
+    tree.add_argument("--unit", action="store_true")
+    rend = sub.add_parser("render")
+    rend.add_argument("src", type=Path)
+    rend.add_argument("out", type=Path)
+    rend.add_argument("--var", action="append", default=[])
     return parser
 
 
@@ -488,9 +652,13 @@ def main(argv: Optional[List[str]] = None) -> int:
     args = build_parser().parse_args(argv)
     try:
         if args.command == "merge-settings":
-            return merge_settings(args.settings, args.fragment, args.manifest)
+            return merge_settings(args.settings, args.fragment, args.manifest, args.check)
         if args.command == "marker-block":
-            return marker_block(args.file, args.content_file, args.name)
+            return marker_block(args.file, args.content_file, args.name, args.check)
+        if args.command == "install-tree":
+            return install_tree(args.src, args.dst, args.manifest, args.unit)
+        if args.command == "render":
+            return render(args.src, args.out, args.var)
         return install_file(args.src, args.dst, args.manifest)
     except Refused as exc:
         sys.stderr.write(f"kit-config: refused: {exc}\n")

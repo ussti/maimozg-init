@@ -1,0 +1,39 @@
+# TOOLS.md -- Infrastructure Map
+
+_Read on demand (not `@included`)._
+
+## Global layer (`~/.claude/agent-kit/`)
+
+- `core/USER.md` — operator profile, loaded everywhere
+- `core/rules.md` — global rules, loaded everywhere
+- `core/LEARNINGS.md` — lessons from mistakes, shared by all projects
+- `hooks/` — guardrails registered in `~/.claude/settings.json`
+- `scripts/` — memory maintenance helpers
+- `manifest.json` — what the installer owns; files you edit are never overwritten
+
+Skills live in `~/.claude/skills/`. Each project keeps its own decisions and handoff in
+`<project>/.claude/core/`.
+
+## Skills installed
+
+| Skill | What it does | Key needed |
+|-------|--------------|------------|
+| onboard | first-run questions: profile, goals, style overrides, services | none |
+| research, research-deep, research-add-items, research-add-fields, research-report | deep-research bundle: multi-source research with citations | none |
+| skill-creator | create and improve skills | none |
+| groq-voice | voice transcription | Groq key |
+| gws | Google Workspace: Gmail, Calendar, Drive, Docs, Sheets | Google OAuth |
+| youtube-transcript | YouTube video transcripts | transcript API key |
+| markdown-new | clean Markdown from a URL | none |
+| quick-reminders | one-off reminders | none |
+
+Skills without their key stay inert and say what to set; nothing else breaks.
+
+## Services
+
+<!-- onboard: Which services do you use -- mail, calendar, tables, task board, hosting?
+Names only. Not connected yet is fine; skip if unsure. -->
+
+## Secrets (paths only, never values)
+
+- Keys folder: {{SECRETS_DIR}}

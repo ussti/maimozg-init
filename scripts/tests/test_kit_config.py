@@ -69,6 +69,24 @@ class KitCase(unittest.TestCase):
 class MergeSettingsTests(KitCase):
     """Kit registrations merge in, upgrade cleanly, and never touch operator content."""
 
+    def check(self, frag: Dict[str, Any]) -> subprocess.CompletedProcess:
+        self.frag.write_text(json.dumps(frag), encoding="utf-8")
+        return self.run_helper("merge-settings", str(self.settings), str(self.frag),
+                               "--manifest", str(self.manifest), "--check")
+
+    def test_check_writes_nothing(self) -> None:
+        result = self.check(fragment("$HOME/.claude/agent-kit/hooks/a.sh"))
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertFalse(self.settings.exists())
+        self.assertFalse(self.manifest.exists())
+
+    def test_check_refuses_broken_settings(self) -> None:
+        for bad in ("{ broken", "[]", '{"hooks": []}'):
+            self.settings.write_text(bad, encoding="utf-8")
+            result = self.check(fragment("$HOME/.claude/agent-kit/hooks/a.sh"))
+            self.assertEqual(result.returncode, REFUSED, bad)
+            self.assertEqual(self.settings.read_text(), bad)
+
     def test_fresh_settings_created(self) -> None:
         result = self.merge(fragment("$HOME/.claude/agent-kit/hooks/a.sh"))
         self.assertEqual(result.returncode, 0, result.stderr)
@@ -234,6 +252,23 @@ class MarkerBlockTests(KitCase):
     def text(self) -> str:
         return self.target.read_bytes().decode("utf-8")
 
+    def check(self) -> subprocess.CompletedProcess:
+        return self.run_helper("marker-block", str(self.target), str(self.body), "--check")
+
+    def test_check_writes_nothing(self) -> None:
+        self.body.write_text("@x\n", encoding="utf-8")
+        self.assertEqual(self.check().returncode, 0)
+        self.assertFalse(self.target.exists())
+        self.target.write_text("# Mine\n", encoding="utf-8")
+        self.assertEqual(self.check().returncode, 0)
+        self.assertEqual(self.text(), "# Mine\n")
+
+    def test_check_refuses_bad_markers(self) -> None:
+        self.body.write_text("@x\n", encoding="utf-8")
+        self.target.write_text(f"{BEGIN}\nno end\n", encoding="utf-8")
+        self.assertEqual(self.check().returncode, REFUSED)
+        self.assertEqual(self.text(), f"{BEGIN}\nno end\n")
+
     def test_missing_file_created(self) -> None:
         self.assertEqual(self.block("@~/.claude/a.md\n").returncode, 0)
         self.assertEqual(self.text(), f"{BEGIN}\n@~/.claude/a.md\n{END}\n")
@@ -355,6 +390,138 @@ class InstallFileTests(KitCase):
         os.chmod(self.src, 0o755)
         self.run_helper("install-file", str(self.src), str(self.dst), "--manifest", str(self.manifest))
         self.assertTrue(os.access(self.dst, os.X_OK))
+
+
+class RenderTests(KitCase):
+    """Placeholders are filled literally; a leftover placeholder refuses."""
+
+    def render(self, text: str, *pairs: str) -> subprocess.CompletedProcess:
+        src = self.root / "in.md.template"
+        src.write_text(text, encoding="utf-8")
+        args = ["render", str(src), str(self.root / "out" / "in.md")]
+        for pair in pairs:
+            args += ["--var", pair]
+        return self.run_helper(*args)
+
+    def out(self) -> str:
+        return (self.root / "out" / "in.md").read_text(encoding="utf-8")
+
+    def test_values_filled_literally(self) -> None:
+        result = self.render("# {{NAME}} in {{TZ}}\n", "NAME=Анна & $HOME \\1", "TZ=Asia/Makassar")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(self.out(), "# Анна & $HOME \\1 in Asia/Makassar\n")
+
+    def test_value_may_contain_equals(self) -> None:
+        self.assertEqual(self.render("{{A}}", "A=x=y").returncode, 0)
+        self.assertEqual(self.out(), "x=y")
+
+    def test_unfilled_placeholder_refused(self) -> None:
+        result = self.render("{{NAME}} {{MISSING}}", "NAME=a")
+        self.assertEqual(result.returncode, REFUSED)
+        self.assertIn("MISSING", result.stderr)
+        self.assertFalse((self.root / "out" / "in.md").exists())
+
+    def test_value_with_placeholder_refused(self) -> None:
+        self.assertEqual(self.render("{{A}}", "A={{B}}").returncode, REFUSED)
+
+    def test_bad_var_refused(self) -> None:
+        self.assertEqual(self.render("x", "novalue").returncode, REFUSED)
+        self.assertEqual(self.render("x", "lower=1").returncode, REFUSED)
+
+    def test_mode_copied(self) -> None:
+        src = self.root / "run.sh"
+        src.write_text("#!/bin/sh\n")
+        os.chmod(src, 0o755)
+        out = self.root / "run-out.sh"
+        self.assertEqual(self.run_helper("render", str(src), str(out)).returncode, 0)
+        self.assertTrue(os.access(out, os.X_OK))
+
+
+class InstallTreeTests(KitCase):
+    """A directory installs file by file; --unit keeps a foreign directory whole."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.src = self.root / "kit" / "skill"
+        self.dst = self.root / "home" / "skills" / "skill"
+        self.put(self.src, {"SKILL.md": "v1", "lib/run.sh": "#!/bin/sh\n"})
+
+    @staticmethod
+    def put(base: Path, files: Dict[str, str]) -> None:
+        for rel, text in files.items():
+            path = base / rel
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(text, encoding="utf-8")
+
+    def tree(self, *extra: str) -> subprocess.CompletedProcess:
+        result = self.run_helper("install-tree", str(self.src), str(self.dst),
+                                 "--manifest", str(self.manifest), *extra)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        return result
+
+    def test_fresh_tree_and_rerun(self) -> None:
+        os.chmod(self.src / "lib" / "run.sh", 0o755)
+        self.assertIn("new 2", self.tree("--unit").stdout)
+        self.assertEqual((self.dst / "SKILL.md").read_text(), "v1")
+        self.assertTrue(os.access(self.dst / "lib" / "run.sh", os.X_OK))
+        self.assertIn("same 2", self.tree("--unit").stdout)
+
+    def test_upgrade_and_operator_edit(self) -> None:
+        self.tree("--unit")
+        (self.dst / "lib" / "run.sh").write_text("mine")
+        self.put(self.src, {"SKILL.md": "v2", "lib/run.sh": "#!/bin/sh\necho 2\n"})
+        out = self.tree("--unit").stdout
+        self.assertIn("upgraded 1", out)
+        self.assertIn("modified 1", out)
+        self.assertEqual((self.dst / "SKILL.md").read_text(), "v2")
+        self.assertEqual((self.dst / "lib" / "run.sh").read_text(), "mine")
+
+    def test_new_file_added_to_owned_unit(self) -> None:
+        self.tree("--unit")
+        self.put(self.src, {"extra.md": "x"})
+        self.assertIn("new 1", self.tree("--unit").stdout)
+        self.assertTrue((self.dst / "extra.md").exists())
+
+    def test_foreign_unit_skipped_whole(self) -> None:
+        self.put(self.dst, {"SKILL.md": "someone else's"})
+        out = self.tree("--unit").stdout
+        self.assertIn("foreign", out)
+        self.assertFalse((self.dst / "lib").exists())
+        self.assertEqual((self.dst / "SKILL.md").read_text(), "someone else's")
+
+    def test_identical_unit_adopted(self) -> None:
+        self.put(self.dst, {"SKILL.md": "v1", "lib/run.sh": "#!/bin/sh\n"})
+        self.assertIn("same 2", self.tree("--unit").stdout)
+        self.put(self.src, {"SKILL.md": "v2"})
+        self.assertIn("upgraded 1", self.tree("--unit").stdout)
+
+    def test_identical_files_plus_extra_is_foreign(self) -> None:
+        """Kit files plus the operator's own note: never adopted, nothing overwritten."""
+        self.put(self.dst, {"SKILL.md": "v1", "lib/run.sh": "#!/bin/sh\n", "my-notes.md": "n"})
+        self.assertIn("foreign", self.tree("--unit").stdout)
+        self.assertFalse(self.manifest.exists() and "SKILL.md" in self.manifest.read_text())
+        self.put(self.src, {"SKILL.md": "v2"})
+        self.assertIn("foreign", self.tree("--unit").stdout)
+        self.assertEqual((self.dst / "SKILL.md").read_text(), "v1")
+
+    def test_without_unit_files_merge_into_existing_dir(self) -> None:
+        self.put(self.dst, {"other.md": "operator"})
+        out = self.tree().stdout
+        self.assertIn("new 2", out)
+        self.assertEqual((self.dst / "other.md").read_text(), "operator")
+
+    def test_symlinked_unit_is_foreign(self) -> None:
+        elsewhere = self.root / "elsewhere"
+        elsewhere.mkdir()
+        self.dst.parent.mkdir(parents=True)
+        self.dst.symlink_to(elsewhere, target_is_directory=True)
+        self.assertIn("foreign", self.tree("--unit").stdout)
+        self.assertEqual(list(elsewhere.iterdir()), [])
+
+    def test_missing_source_refused(self) -> None:
+        result = self.run_helper("install-tree", str(self.root / "nope"), str(self.dst),
+                                 "--manifest", str(self.manifest))
+        self.assertEqual(result.returncode, REFUSED)
 
 
 if __name__ == "__main__":
