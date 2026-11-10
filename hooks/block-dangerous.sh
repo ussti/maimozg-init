@@ -1,27 +1,19 @@
 #!/usr/bin/env bash
-# Hook: PreToolUse Bash — blocks dangerous patterns
-# Source: HOOKS.md canon (verbatim)
+# Hook: PreToolUse Bash -- block dangerous commands.
+# A guardrail against accidents, not a security boundary. Logic and rules live in
+# scripts/policy-hooks.py. Exit 2 blocks the tool call; anything else allows it.
+# Without python3 the hook allows the call and says so on stderr.
 set -euo pipefail
-cmd=$(jq -r ".tool_input.command // \"\"")
 
-dangerous_patterns=(
-  "rm -rf"
-  "git reset --hard"
-  "git push.*--force"
-  "DROP TABLE"
-  "DROP DATABASE"
-  "(curl|wget)\b.*[|].*\b(ba)?sh\b"
-  # Outbound / destructive Google Workspace ops — hard-stop under bypassPermissions.
-  # Reads/writes (search, read, append, calendar create) stay free; these escalate.
-  "gws gmail send"
-  "gws drive (delete|trash|rm)\b"
-  "gws calendar delete"
-)
+HOOK_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+HELPER="$HOOK_DIR/../scripts/policy-hooks.py"
 
-for pattern in "${dangerous_patterns[@]}"; do
-  if echo "$cmd" | grep -qiE "$pattern"; then
-    echo "BLOCKED: '$cmd' matches dangerous pattern '$pattern'. Suggest a safer alternative." >&2
-    exit 2
-  fi
-done
+if [ ! -f "$HELPER" ] || ! command -v python3 >/dev/null 2>&1; then
+  echo "block-dangerous: python3 or policy-hooks.py missing, guardrail inactive" >&2
+  exit 0
+fi
+
+rc=0
+python3 "$HELPER" block-command || rc=$?
+[ "$rc" -eq 2 ] && exit 2
 exit 0
