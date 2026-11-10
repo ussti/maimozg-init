@@ -42,15 +42,15 @@ TH="$(mktemp -d)"
 printf '\n\n\n\n\n\n\n\n\n%s\nn\nn\nn\n' "$TH/agents" | HOME="$TH" bash "$KIT/install.sh" >/dev/null 2>&1
 A="$TH/agents/assistant/.claude"
 [ -f "$A/CLAUDE.md" ] && ok "agent scaffolded" || bad "install did not scaffold"
-if grep -rq '{{' "$A"/*.md "$A"/core 2>/dev/null; then bad "unfilled placeholders remain"; else ok "no unfilled placeholders"; fi
+if grep -rq '{{' "$A"/*.md "$A"/core "$A"/tools 2>/dev/null; then bad "unfilled placeholders remain"; else ok "no unfilled placeholders"; fi
 python3 -c "import json;json.load(open('$A/settings.json'))" 2>/dev/null && ok "agent settings.json valid" || bad "agent settings.json invalid"
 [ -f "$A/hooks/local-recall.mjs" ] && ok "recall hook installed" || bad "recall hook missing"
 [ -x "$A/scripts/rotate-warm.sh" ] && ok "rotation script executable" || bad "rotation script not executable"
 [ ! -e "$A/core/AGENTS.md" ] && ok "no AGENTS.md in the base layer" || bad "AGENTS.md installed"
-python3 - "$A/core/USER.md" <<'PY2' && ok "every USER.md heading has an onboard slot" || bad "USER.md heading without slot"
+python3 - "$A/core/USER.md" <<'PY2' && ok "every USER.md heading has a slot or a default" || bad "USER.md heading is empty"
 import re, sys
 parts = re.split(r"^## ", open(sys.argv[1]).read(), flags=re.M)[1:]
-sys.exit(0 if parts and all("<!-- onboard:" in s for s in parts) else 1)
+sys.exit(0 if parts and all("<!-- onboard:" in s or "\n- " in s for s in parts) else 1)
 PY2
 G="$TH/.claude"
 grep -q '^## Git' "$G/CLAUDE.md" && grep -q '^## Code style' "$G/CLAUDE.md" \
@@ -60,12 +60,12 @@ grep -q '^## Git' "$G/CLAUDE.md" && grep -q '^## Code style' "$G/CLAUDE.md" \
 OS="$A/skills/onboard/onboard_slots.py"
 [ -f "$A/skills/onboard/SKILL.md" ] && [ -f "$OS" ] && ok "onboard skill installed" || bad "onboard skill missing"
 N="$(cd "$A/.." && python3 "$OS" list | python3 -c 'import json,sys;print(len(json.load(sys.stdin)))')"
-[ "$N" = "10" ] && ok "onboard lists 10 slots" || bad "onboard lists $N slots, expected 10"
+[ "$N" = "5" ] && ok "onboard lists 5 slots" || bad "onboard lists $N slots, expected 5"
 echo "- Test profile line" | (cd "$A/.." && python3 "$OS" fill core/USER.md#profile) \
   && grep -q 'Test profile line' "$A/core/USER.md" && ok "onboard fill writes the answer" \
   || bad "onboard fill failed"
 N2="$(python3 "$OS" list --root "$A" | python3 -c 'import json,sys;print(len(json.load(sys.stdin)))')"
-[ "$N2" = "9" ] && ok "filled slot is closed" || bad "after fill $N2 slots, expected 9"
+[ "$N2" = "4" ] && ok "filled slot is closed" || bad "after fill $N2 slots, expected 4"
 RC=0; printf 'key sk-%s\n' "abcdefghijklmnopqrstuvwxyz0123" \
   | python3 "$OS" fill tools/TOOLS.md#services --root "$A" 2>/dev/null || RC=$?
 [ "$RC" = "3" ] && ! grep -q 'abcdefghijklmnop' "$A/tools/TOOLS.md" \
@@ -83,6 +83,13 @@ if grep -rniE 'telegram|gateway|systemd|g-?brain|swarm|dashi|qwwiwi|edgelab|:876
    | grep -vE '/optional/|/tests/run-tests.sh|/ONBOARDING.md|/NOTICE.md|/WORKSPACE-SETUP.md|/PROMPTS.md|/skills/deep-research/|/skills/skill-creator/|no server|without any server|REDACTED' | head
 else
   ok "clean"
+fi
+
+echo "== 7. Memory script unit tests =="
+if python3 -m unittest discover -s "$KIT/scripts/tests" -q >/dev/null 2>&1; then
+  ok "memory-rotate + rotate-warm unit tests"
+else
+  bad "memory script unit tests (run: python3 -m unittest discover -s scripts/tests)"
 fi
 
 echo

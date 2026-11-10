@@ -10,7 +10,7 @@
 #   - Deduplication: entries with identical header line + body collapse to one
 #     (`sort -u` on the full record). Independent entries with same timestamp but
 #     different content are kept as separate records.
-#   - Timestamps: header format "YYYY-MM-DD HH:MM" — the writer uses a wall-clock formatter (Asia/Makassar local-tz). If
+#   - Timestamps: header format "YYYY-MM-DD HH:MM" — the writer uses a wall-clock formatter (local tz). If
 #     files ever diverge on tz, sort order may drift but uniqueness still works.
 #     The "Last update" line emits UTC for unambiguous comparison.
 set -euo pipefail

@@ -22,7 +22,8 @@ TIMEZONE="$(ask 'Timezone' 'UTC')"
 LANGUAGE="$(ask 'Language' 'English')"
 PRIMARY_MODEL="$(ask 'Primary model' 'Claude Opus')"
 BASE_DIR="$(ask 'Where to create the agent' "$HOME/agents")"
-export AGENT_NAME AGENT_ROLE ROLE_DESCRIPTION CHARACTER OPERATOR_NAME OPERATOR_ADDRESS TIMEZONE LANGUAGE PRIMARY_MODEL
+SECRETS_DIR="$HOME/.config/agent-kit/$AGENT_NAME"   # keys folder; the kit never reads keys
+export SECRETS_DIR AGENT_NAME AGENT_ROLE ROLE_DESCRIPTION CHARACTER OPERATOR_NAME OPERATOR_ADDRESS TIMEZONE LANGUAGE PRIMARY_MODEL
 
 TARGET="$BASE_DIR/$AGENT_NAME"
 CLAUDE_DIR="$TARGET/.claude"
@@ -50,6 +51,7 @@ cp "$T/core/hot/recent.md.template"      "$CLAUDE_DIR/core/hot/recent.md"
 cp "$T/core/hot/handoff.md.template"     "$CLAUDE_DIR/core/hot/handoff.md"
 cp "$T/tools/TOOLS.md.template"          "$CLAUDE_DIR/tools/TOOLS.md"
 : > "$CLAUDE_DIR/core/learnings/episodes.jsonl"
+( umask 077; mkdir -p "$SECRETS_DIR" )
 
 # code: hooks, rotation scripts, skills (self-contained copies)
 cp "$KIT_DIR"/hooks/*.sh "$KIT_DIR"/hooks/*.mjs "$CLAUDE_DIR/hooks/" 2>/dev/null || true
@@ -62,7 +64,7 @@ find "$CLAUDE_DIR/skills" -name '*.sh' -exec chmod +x {} + 2>/dev/null || true
 python3 - "$CLAUDE_DIR" <<'PY'
 import os, sys
 KEYS = ['AGENT_NAME','AGENT_ROLE','ROLE_DESCRIPTION','CHARACTER','OPERATOR_NAME',
-        'OPERATOR_ADDRESS','TIMEZONE','LANGUAGE','PRIMARY_MODEL']
+        'OPERATOR_ADDRESS','TIMEZONE','LANGUAGE','PRIMARY_MODEL','SECRETS_DIR']
 repl = {'{{%s}}' % k: os.environ.get(k, '') for k in KEYS}
 root = sys.argv[1]
 for dp, _, files in os.walk(root):
