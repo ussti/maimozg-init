@@ -6,13 +6,15 @@ _Read on demand (not `@included`)._
 
 - `core/USER.md` — operator profile, loaded everywhere
 - `core/rules.md` — global rules, loaded everywhere
-- `core/LEARNINGS.md` — lessons from mistakes, shared by all projects
+- `core/LEARNINGS.md` — cross-project lessons, promoted with your agreement, loaded everywhere
 - `hooks/` — guardrails registered in `~/.claude/settings.json`
 - `scripts/` — memory maintenance helpers
 - `manifest.json` — what the installer owns; files you edit are never overwritten
 
-Skills live in `~/.claude/skills/`. Each project keeps its own decisions and handoff in
-`<project>/.claude/core/`.
+Skills live in `~/.claude/skills/`. Each project keeps its own memory in
+`<project>/.claude/core/`: decisions, project lessons, the `hot/recent.md` journal (one entry
+per answered prompt, written by the Stop hook) and `hot/handoff.md` (its last 10 entries,
+loaded into context). Recall searches only the current project's cold memory.
 
 ## Skills installed
 

@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
-# Hook: Stop -- regenerate core/hot/handoff.md from every core/hot/recent*.md.
+# Hook: Stop -- record the answered prompt into core/hot/recent.md, then regenerate
+# core/hot/handoff.md from every core/hot/recent*.md.
 #
-# Merge, dedupe, sort, last-10 and secret redaction live in
+# Recording, merge, dedupe, sort, last-10, locking and secret redaction live in
 # scripts/memory-files.py (portable: Linux + macOS, no GNU sort/tail -z).
 # Best-effort: never blocks Claude Code, always exits 0.
 set -euo pipefail
@@ -14,5 +15,6 @@ HOT_DIR="${CLAUDE_PROJECT_DIR:-$PWD}/.claude/core/hot"
 [ -f "$HELPER" ] || exit 0
 command -v python3 >/dev/null 2>&1 || exit 0
 
-python3 "$HELPER" handoff "$HOT_DIR" || true
+python3 "$HELPER" record "$HOT_DIR" || true
+python3 "$HELPER" handoff "$HOT_DIR" </dev/null || true
 exit 0

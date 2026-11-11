@@ -87,9 +87,10 @@ class NewProjectTests(ScaffoldCase):
     def test_fresh_project(self) -> None:
         self.run_cli("new", str(self.project))
         claude = self.project / ".claude"
-        for rel in ("core/MEMORY.md", "core/warm/decisions.md", "core/hot/recent.md",
-                    "core/hot/handoff.md"):
+        for rel in ("core/MEMORY.md", "core/LEARNINGS.md", "core/warm/decisions.md",
+                    "core/hot/recent.md", "core/hot/handoff.md"):
             self.assertTrue((claude / rel).is_file(), rel)
+        self.assertIn("this project", (claude / "core/LEARNINGS.md").read_text(encoding="utf-8"))
         for rel in ("core/archive", "logs", "backups"):
             self.assertTrue((claude / rel).is_dir(), rel)
         text = (self.project / "CLAUDE.md").read_text(encoding="utf-8")

@@ -29,6 +29,13 @@
           { "type": "command", "command": "\"$HOME/.claude/agent-kit/hooks/protect-files.sh\"", "timeout": 5 }
         ]
       }
+    ],
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          { "type": "command", "command": "\"$HOME/.claude/agent-kit/hooks/correction-detector.sh\"", "timeout": 5 }
+        ]
+      }
     ]
   }
 }

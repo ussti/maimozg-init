@@ -38,6 +38,7 @@ BLOCK_NAME = "agent-kit-project"
 REGISTRY_VERSION = 1
 MEMORY_FILES = {
     "core/MEMORY.md": "core/MEMORY.md.template",
+    "core/LEARNINGS.md": "project/LEARNINGS.md.template",
     "core/warm/decisions.md": "core/warm/decisions.md.template",
     "core/hot/recent.md": "core/hot/recent.md.template",
     "core/hot/handoff.md": "core/hot/handoff.md.template",

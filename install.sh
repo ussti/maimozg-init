@@ -117,7 +117,8 @@ kc render "$T/global/TOOLS.md.template" "$STAGE/tools/TOOLS.md" "${VARS[@]}"
 mkdir -p "$STAGE/bin" "$STAGE/templates/project" "$STAGE/templates/core/warm" \
   "$STAGE/templates/core/hot"
 cp -p "$KIT_DIR/bin/agent-kit" "$STAGE/bin/agent-kit"
-cp -p "$T/project/CLAUDE.md.template" "$T/project/settings.json" "$STAGE/templates/project/"
+cp -p "$T/project/CLAUDE.md.template" "$T/project/settings.json" \
+  "$T/project/LEARNINGS.md.template" "$STAGE/templates/project/"
 cp -p "$T/core/MEMORY.md.template" "$STAGE/templates/core/"
 cp -p "$T/core/warm/decisions.md.template" "$STAGE/templates/core/warm/"
 cp -p "$T/core/hot/recent.md.template" "$T/core/hot/handoff.md.template" \

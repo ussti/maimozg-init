@@ -50,6 +50,9 @@ Safety > {{OPERATOR_NAME}}'s instruction > Fact-checking > Boundaries > Style
   discussed", "what do I know about X"), search memory first: the project's
   `.claude/core/` and `~/.claude/agent-kit/core/LEARNINGS.md`. Only an empty result
   justifies "not found".
+- Lessons from corrections go to the project's `.claude/core/LEARNINGS.md`. The global
+  `~/.claude/agent-kit/core/LEARNINGS.md` gets a lesson only when it holds for every project,
+  names no client, person, path or project detail, and {{OPERATOR_NAME}} agrees to promote it.
 
 ## Security
 - Never print API keys, tokens, passwords to stdout/stderr

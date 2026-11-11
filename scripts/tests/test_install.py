@@ -70,7 +70,8 @@ class FreshInstallTests(InstallCase):
                     "manifest.json", "hooks/block-dangerous.sh", "scripts/policy-hooks.py",
                     "scripts/kit-config.py", "scripts/memory-files.py",
                     "scripts/project-scaffold.py", "templates/project/CLAUDE.md.template",
-                    "templates/project/settings.json", "templates/core/MEMORY.md.template",
+                    "templates/project/settings.json", "templates/project/LEARNINGS.md.template",
+                    "templates/core/MEMORY.md.template",
                     "templates/core/warm/decisions.md.template",
                     "templates/core/hot/handoff.md.template",
                     "templates/core/hot/recent.md.template", "bin/agent-kit"):
@@ -96,13 +97,25 @@ class FreshInstallTests(InstallCase):
 
     def test_hooks_executable_and_registered(self) -> None:
         self.install()
-        for hook in ("block-dangerous.sh", "protect-files.sh"):
+        for hook in ("block-dangerous.sh", "protect-files.sh", "correction-detector.sh"):
             self.assertTrue(os.access(self.ak / "hooks" / hook, os.X_OK), hook)
         self.assertTrue(os.access(self.ak / "bin" / "agent-kit", os.X_OK))
         cmds = self.commands()
         self.assertIn('"$HOME/.claude/agent-kit/hooks/block-dangerous.sh"', cmds)
         self.assertIn('"$HOME/.claude/agent-kit/hooks/protect-files.sh"', cmds)
+        self.assertIn('"$HOME/.claude/agent-kit/hooks/correction-detector.sh"', cmds)
         self.assertNotIn("env", self.settings())
+
+    def test_registered_correction_detector_runs_through_shell(self) -> None:
+        """Outside a kit project the lesson goes to the global journal."""
+        self.install()
+        cmd = next(c for c in self.commands() if "correction-detector" in c)
+        env = dict(os.environ, HOME=str(self.home))
+        env.pop("CLAUDE_PROJECT_DIR", None)
+        result = subprocess.run(["bash", "-c", cmd], input=json.dumps({"prompt": "wrong"}),
+                                text=True, capture_output=True, env=env)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn(str(self.ak / "core" / "LEARNINGS.md"), result.stdout)
 
     def test_registered_hook_blocks_through_shell(self) -> None:
         """The command string as Claude Code runs it, with a HOME containing spaces."""
