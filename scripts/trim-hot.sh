@@ -70,7 +70,8 @@ trim_recent "$RECENT_PLUGIN" "$RECENT_LIMIT"
 
 # -------- handoff.md: staleness + byte cap --------
 HANDOFF_SIZE_LIMIT=12288
-HANDOFF_STALE_HOURS=6
+# 0 disables the stale reset: project handoff is rebuilt from recent.md on every Stop.
+HANDOFF_STALE_HOURS="${HANDOFF_STALE_HOURS:-6}"
 HANDOFF_MIN_ENTRIES=3
 
 if [ -f "$HANDOFF" ]; then
@@ -80,7 +81,8 @@ if [ -f "$HANDOFF" ]; then
     AGE_HOURS=$(( (NOW - FILE_MOD) / 3600 ))
 
     # FILE_MOD=0 means mtime is unknown: never clear handoff on a guess.
-    if [ "$FILE_MOD" -gt 0 ] && [ "$AGE_HOURS" -ge "$HANDOFF_STALE_HOURS" ]; then
+    if [ "$HANDOFF_STALE_HOURS" -gt 0 ] && [ "$FILE_MOD" -gt 0 ] \
+        && [ "$AGE_HOURS" -ge "$HANDOFF_STALE_HOURS" ]; then
         cat > "$HANDOFF" <<STALE
 # handoff.md -- last 10 entries (@include)
 

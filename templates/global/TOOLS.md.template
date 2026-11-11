@@ -16,6 +16,10 @@ Skills live in `~/.claude/skills/`. Each project keeps its own memory in
 per answered prompt, written by the Stop hook) and `hot/handoff.md` (its last 10 entries,
 loaded into context). Recall searches only the current project's cold memory.
 
+`agent-kit maintain` rotates old decisions to the archive, trims the hot journal and
+tidies MEMORY.md in every registered project (`agent-kit list`). `agent-kit cron install`
+runs it nightly; `agent-kit cron remove` turns that off.
+
 ## Skills installed
 
 | Skill | What it does | Key needed |
