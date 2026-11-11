@@ -1,5 +1,7 @@
 # Checklist — from a clean Mac to a working setup
 
+No terminal? Step-by-step guide in Russian for the desktop app: [docs/install-desktop-ru.md](docs/install-desktop-ru.md).
+
 Steps 1–4 are the whole setup, about 15 minutes. Steps 5–7 are optional.
 
 ## 1. Prepare the Mac (once)
