@@ -1,22 +1,23 @@
 ---
 name: quick-reminders
-description: Local reminders — add, list, and complete short reminders stored in the agent's own workspace. No API key, no network. Use when the user says "remind me", "add a reminder", "what are my reminders", "mark reminder done".
+description: Local reminders — add, list, and complete short reminders kept in the operator's global layer, the same list from every project. No API key, no network. Use when the user says "remind me", "add a reminder", "what are my reminders", "mark reminder done".
 ---
 
 # Quick Reminders
 
-Tiny local to-do list stored in `core/reminders.md` inside the agent workspace. Pure filesystem —
+Tiny local to-do list stored in `~/.claude/agent-kit/core/reminders.md`, one list for every
+project. Pure filesystem —
 no key, no service.
 
 ## Usage
 
 ```bash
-bash scripts/reminders.sh add "call the dentist"
-bash scripts/reminders.sh list
-bash scripts/reminders.sh done 3      # complete the reminder on line 3
+bash <this skill dir>/scripts/reminders.sh add "call the dentist"
+bash <this skill dir>/scripts/reminders.sh list
+bash <this skill dir>/scripts/reminders.sh done 3      # complete the open reminder on line 3
 ```
 
-Storage: `${CLAUDE_PROJECT_DIR}/.claude/core/reminders.md` (override with `REMINDERS_FILE`).
+Storage: `~/.claude/agent-kit/core/reminders.md` (override with `REMINDERS_FILE`).
 
 ## Notes
 

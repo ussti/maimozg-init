@@ -1,6 +1,6 @@
 ---
 name: onboard
-description: First-run personalization of this agent. Use when the operator types /onboard or asks to "set me up", "get to know me", "настрой меня", "давай познакомимся", and at the start of a session when core/USER.md still has `<!-- onboard:` slots. Asks one question per slot and writes the answers into USER.md and TOOLS.md.
+description: First-run personalization of this agent. Use when the operator types /onboard or asks to "set me up", "get to know me", "настрой меня", "давай познакомимся", and at the start of a session when the profile (~/.claude/agent-kit/core/USER.md) still has `<!-- onboard:` slots. Works from any folder. Asks one question per slot and writes the answers into USER.md and TOOLS.md.
 ---
 
 # Onboard
@@ -19,8 +19,12 @@ operator-only, and running /onboard is the operator's permission for exactly the
 `python3 <this skill dir>/onboard_slots.py fill <id>` -- replaces slot `<id>` with stdin.
 Exit 3 means the answer looked like a key or token and was NOT written.
 
-The script finds the workspace itself (the folder with `core/USER.md`). If it cannot, pass
-`--root <path>`.
+The profile is global: `~/.claude/agent-kit` (core/USER.md, core/rules.md, tools/TOOLS.md),
+loaded into every project, so /onboard works from any folder and never writes into the
+current project. The script picks the root itself and prints it as `profile: <root>` on
+stderr; a legacy agent workspace above the current folder wins over the global profile.
+`--global` forces the global profile, `--root <path>` names one. If the printed root is not
+the profile the operator means, stop and ask.
 
 ## Flow
 
@@ -48,8 +52,8 @@ The script finds the workspace itself (the folder with `core/USER.md`). If it ca
    the keys folder from TOOLS.md. Exit 3 from `fill` means the same.
 6. When the list is done, show the operator everything written, grouped by file, and ask
    whether to correct anything. Corrections go through a direct edit of those same lines only.
-7. Finish with one line: onboarding done, the new profile is loaded from the next session
-   (USER.md, CLAUDE.md and rules.md are read at session start).
+7. Finish with one line: onboarding done, the new profile is loaded from the next session in
+   every project (USER.md and rules.md are imported by ~/.claude/CLAUDE.md at session start).
 
 ## Rules
 

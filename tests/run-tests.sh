@@ -85,6 +85,37 @@ RC=0; printf 'key sk-%s\n' "abcdefghijklmnopqrstuvwxyz0123" \
   | python3 "$OS" fill tools/TOOLS.md#services --root "$A" 2>/dev/null || RC=$?
 [ "$RC" = "3" ] && ! grep -q 'abcdefghijklmnop' "$A/tools/TOOLS.md" \
   && ok "onboard refuses a key" || bad "onboard accepted a key (rc=$RC)"
+PJ="$TH/some project"; mkdir -p "$PJ"
+OUT="$(cd "$PJ" && HOME="$TH" python3 "$OS" list 2>"$TH/onboard.err")"
+N3="$(printf '%s' "$OUT" | python3 -c 'import json,sys;print(len(json.load(sys.stdin)))')"
+[ "$N3" = "4" ] && grep -qF "profile: $A" "$TH/onboard.err" && [ ! -e "$PJ/.claude" ] \
+  && ok "onboard from a project folder edits the global profile" \
+  || bad "onboard from a project folder: $N3 slots, $(cat "$TH/onboard.err")"
+(cd "$PJ" && echo "- Global link line" | HOME="$TH" python3 "$OS" fill core/USER.md#links \
+  2>/dev/null) && grep -q 'Global link line' "$A/core/USER.md" && [ ! -e "$PJ/.claude" ] \
+  && ok "onboard fill from a project folder writes the global profile" \
+  || bad "onboard fill from a project folder did not reach the global profile"
+LW="$TH/legacy ws"; mkdir -p "$LW/.claude/core" "$LW/sub dir"
+printf '# USER\n\n## Goals\n\n<!-- onboard: Legacy goals? -->\n' > "$LW/.claude/core/USER.md"
+(cd "$LW/sub dir" && echo "- Legacy goal" | HOME="$TH" python3 "$OS" fill core/USER.md#goals \
+  2>"$TH/legacy.err") && grep -q 'Legacy goal' "$LW/.claude/core/USER.md" \
+  && ! grep -q 'Legacy goal' "$A/core/USER.md" && grep -qF "profile: $LW/.claude" "$TH/legacy.err" \
+  && ok "a legacy workspace above the folder wins" || bad "legacy precedence: $(cat "$TH/legacy.err")"
+(cd "$LW/sub dir" && echo "- Forced goal" | HOME="$TH" python3 "$OS" fill core/USER.md#goals \
+  --global 2>"$TH/global.err") && grep -q 'Forced goal' "$A/core/USER.md" \
+  && ! grep -q 'Forced goal' "$LW/.claude/core/USER.md" && grep -qF "profile: $A" "$TH/global.err" \
+  && [ ! -e "$LW/sub dir/.claude" ] && ok "--global edits the global profile" \
+  || bad "--global: $(cat "$TH/global.err")"
+[ -f "$G/skills/new-project/SKILL.md" ] && ok "new-project skill installed" \
+  || bad "new-project skill missing"
+RS="$G/skills/quick-reminders/scripts/reminders.sh"
+(cd "$PJ" && HOME="$TH" CLAUDE_PROJECT_DIR="$PJ" bash "$RS" add "test reminder" >/dev/null) \
+  && grep -q 'test reminder' "$A/core/reminders.md" && [ ! -e "$PJ/.claude" ] \
+  && ok "reminders go to the global layer" || bad "reminders wrote into the project"
+RC=0; HOME="$TH" bash "$RS" done 1 >/dev/null 2>&1 || RC=$?
+RC2=0; HOME="$TH" bash "$RS" done '1;d' >/dev/null 2>&1 || RC2=$?
+[ "$RC" = "1" ] && [ "$RC2" = "1" ] && grep -q '^# Reminders' "$A/core/reminders.md" \
+  && ok "reminders done refuses a non-reminder line" || bad "reminders done rc=$RC/$RC2"
 HOME="$TH" bash "$KIT/install.sh" --yes --name Tester >/dev/null 2>&1 \
   && grep -q 'Test profile line' "$A/core/USER.md" && ok "rerun keeps the onboarded profile" \
   || bad "rerun lost the onboarded profile"
