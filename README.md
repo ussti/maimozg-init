@@ -18,7 +18,7 @@ project you choose gets its own memory with one command.
 | **Project** | `<project>/.claude/core/` | this project's decisions, recent sessions, archive, lessons |
 
 The global layer is imported from `~/.claude/CLAUDE.md`, so it loads in every session in any folder.
-A project gets its memory only when you ask for it (`agent-kit new`); other folders stay untouched.
+Every folder you open gets its own project memory automatically, kept out of git; the home folder never does.
 
 ---
 

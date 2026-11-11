@@ -12,6 +12,7 @@
 // Never blocks: any error exits 0 silently so a bad recall never breaks the turn.
 
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 
 const MAX_HITS = 5;          // top-N blocks injected
@@ -122,6 +123,8 @@ function main() {
 
   const projectDir = process.env.CLAUDE_PROJECT_DIR;
   if (!projectDir) return;
+  // The home folder's .claude is the global layer, never a project.
+  try { if (fs.realpathSync(projectDir) === fs.realpathSync(os.homedir())) return; } catch { return; }
   const core = path.join(projectDir, '.claude', 'core');
   if (!realDir(path.join(projectDir, '.claude')) || !realDir(core)) return;
 

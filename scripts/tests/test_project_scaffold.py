@@ -345,5 +345,173 @@ class RefusalTests(ScaffoldCase):
         self.assertFalse((self.project / ".claude").exists())
 
 
+class AutoMemoryTests(ScaffoldCase):
+    """SessionStart: every folder gets memory by itself, CLAUDE.md stays untouched."""
+
+    def hook(self, folder: Path, home: Path = None) -> subprocess.CompletedProcess:
+        """Run the installed SessionStart hook the way Claude Code does."""
+        env = dict(os.environ, HOME=str(home or self.home), CLAUDE_PROJECT_DIR=str(folder))
+        script = (home or self.home) / ".claude" / "agent-kit" / "hooks" / "project-memory.sh"
+        result = subprocess.run([str(script)], capture_output=True, text=True, env=env,
+                                cwd=str(folder), check=False,
+                                input='{"hook_event_name":"SessionStart","source":"startup"}')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stderr, "")
+        return result
+
+    def test_first_session_creates_memory_and_injects_it(self) -> None:
+        result = self.hook(self.project)
+        claude = self.project / ".claude"
+        for rel in ("core/MEMORY.md", "core/LEARNINGS.md", "core/warm/decisions.md",
+                    "core/hot/recent.md", "core/hot/handoff.md"):
+            self.assertTrue((claude / rel).is_file(), rel)
+        self.assertFalse((self.project / "CLAUDE.md").exists())
+        self.assertFalse((self.project / ".gitignore").exists())
+        self.assertFalse((claude / "settings.local.json").exists())
+        ignore = (claude / ".gitignore").read_text(encoding="utf-8").splitlines()
+        for line in ("/.gitignore", "/core/", "/logs/", "/backups/"):
+            self.assertIn(line, ignore)
+        self.assertIn(str(self.project.resolve()), self.projects())
+        self.assertIn("# Project memory (agent kit)", result.stdout)
+        self.assertIn("## Last sessions", result.stdout)
+
+    def test_existing_memory_is_injected_and_kept(self) -> None:
+        self.hook(self.project)
+        decisions = self.project / ".claude" / "core" / "warm" / "decisions.md"
+        decisions.write_text("### 2026-11-11 [stack]\nWe use Astro.\n", encoding="utf-8")
+        before = snapshot(self.project)
+        registry = self.registry.read_bytes()
+        result = self.hook(self.project)
+        self.assertIn("We use Astro.", result.stdout)
+        self.assertEqual(snapshot(self.project), before)
+        self.assertEqual(self.registry.read_bytes(), registry)
+
+    def test_user_claude_md_untouched(self) -> None:
+        own = self.project / "CLAUDE.md"
+        own.write_text("# mine\n", encoding="utf-8")
+        self.hook(self.project)
+        self.assertEqual(own.read_text(encoding="utf-8"), "# mine\n")
+        self.assertTrue((self.project / ".claude" / "core" / "MEMORY.md").is_file())
+
+    def test_new_project_is_not_injected_twice(self) -> None:
+        self.run_cli("new", str(self.project))
+        result = self.hook(self.project)
+        self.assertEqual(result.stdout, "")
+
+    def test_context_stays_under_hook_cap(self) -> None:
+        self.hook(self.project)
+        core = self.project / ".claude" / "core"
+        (core / "warm" / "decisions.md").write_text("d" * 30000 + "LAST-DECISION",
+                                                     encoding="utf-8")
+        (core / "hot" / "handoff.md").write_text("h" * 30000 + "LAST-HANDOFF",
+                                                 encoding="utf-8")
+        out = self.hook(self.project).stdout
+        self.assertLess(len(out), 10000)
+        self.assertIn("LAST-DECISION", out)
+        self.assertIn("LAST-HANDOFF", out)
+
+    def test_home_and_global_folder_skipped(self) -> None:
+        for folder in (self.home, self.home / ".claude", self.ak):
+            before = snapshot(folder)
+            result = self.hook(folder)
+            self.assertEqual(result.stdout, "")
+            self.assertEqual(snapshot(folder), before)
+        self.assertFalse((self.home / ".claude" / "core").exists())
+        self.assert_registry_unchanged()
+
+    def test_symlinked_claude_skipped(self) -> None:
+        target = self.work / "elsewhere"
+        target.mkdir()
+        (self.project / ".claude").symlink_to(target)
+        result = self.hook(self.project)
+        self.assertEqual(result.stdout, "")
+        self.assertEqual(list(target.iterdir()), [])
+        self.assert_registry_unchanged()
+
+    def test_existing_claude_gitignore_gets_memory_rules(self) -> None:
+        claude = self.project / ".claude"
+        claude.mkdir()
+        (claude / ".gitignore").write_text("my-cache/", encoding="utf-8")
+        self.hook(self.project)
+        rules = (claude / ".gitignore").read_text(encoding="utf-8").splitlines()
+        self.assertEqual(rules[0], "my-cache/")
+        for rule in ("/core/", "/logs/", "/backups/", "/settings.local.json"):
+            self.assertIn(rule, rules)
+        self.assertNotIn("/.gitignore", rules)
+        self.hook(self.project)
+        self.assertEqual((claude / ".gitignore").read_text(encoding="utf-8").splitlines(), rules)
+
+    def test_symlinked_memory_folder_not_read(self) -> None:
+        self.hook(self.project)
+        outside = self.work / "outside"
+        outside.mkdir()
+        (outside / "handoff.md").write_text("SECRET-OUTSIDE", encoding="utf-8")
+        hot = self.project / ".claude" / "core" / "hot"
+        for child in hot.iterdir():
+            child.unlink()
+        hot.rmdir()
+        hot.symlink_to(outside)
+        self.assertNotIn("SECRET-OUTSIDE", self.hook(self.project).stdout)
+
+    def test_symlinked_claude_home_still_skipped(self) -> None:
+        real = self.home / ".claude-real"
+        (self.home / ".claude").rename(real)
+        (self.home / ".claude").symlink_to(real)
+        inside = real / "some-folder"
+        inside.mkdir()
+
+        def restore() -> None:
+            # The kit home is shared by the class: put the real folder back.
+            shutil.rmtree(inside, ignore_errors=True)
+            (self.home / ".claude").unlink()
+            real.rename(self.home / ".claude")
+        self.addCleanup(restore)
+        self.assertEqual(self.hook(inside).stdout, "")
+        self.assertFalse((inside / ".claude").exists())
+
+    def test_dangling_gitignore_symlink_refused(self) -> None:
+        claude = self.project / ".claude"
+        claude.mkdir()
+        target = self.work / "nowhere" / "x"
+        (claude / ".gitignore").symlink_to(target)
+        self.assertEqual(self.hook(self.project).stdout, "")
+        self.assertFalse(target.exists())
+        self.assertFalse((claude / "core").exists())
+
+    def test_without_global_layer_silent(self) -> None:
+        empty = Path(tempfile.mkdtemp(dir=str(self.work)))
+        script = self.ak / "hooks" / "project-memory.sh"
+        env = dict(os.environ, HOME=str(empty), CLAUDE_PROJECT_DIR=str(self.project))
+        result = subprocess.run([str(script)], capture_output=True, text=True, env=env,
+                                check=False, stdin=subprocess.DEVNULL)
+        self.assertEqual((result.returncode, result.stdout), (0, ""))
+        self.assertFalse((self.project / ".claude").exists())
+
+    def test_stop_hook_records_in_auto_project(self) -> None:
+        self.hook(self.project)
+        env = dict(os.environ, HOME=str(self.home), CLAUDE_PROJECT_DIR=str(self.project))
+        transcript = self.work / "t.jsonl"
+        transcript.write_text("", encoding="utf-8")
+        subprocess.run([str(self.ak / "hooks" / "write-handoff.sh")], env=env, check=True,
+                       capture_output=True, cwd=str(self.project),
+                       input=json.dumps({"session_id": "s1", "transcript_path": str(transcript),
+                                         "last_assistant_message": "Разобрали план блога"}),
+                       text=True)
+        hot = self.project / ".claude" / "core" / "hot"
+        self.assertIn("Разобрали план блога", (hot / "handoff.md").read_text(encoding="utf-8"))
+        nxt = self.hook(self.project).stdout
+        self.assertIn("Разобрали план блога", nxt)
+
+    def test_session_hooks_do_not_write_into_home(self) -> None:
+        env = dict(os.environ, HOME=str(self.home), CLAUDE_PROJECT_DIR=str(self.home))
+        payload = json.dumps({"tool_input": {"command": "ls"}, "session_id": "s",
+                              "transcript_path": "", "trigger": "manual"})
+        before = snapshot(self.home / ".claude")
+        for script in ("log-commands.sh", "write-handoff.sh", "precompact-backup.sh"):
+            subprocess.run([str(self.ak / "hooks" / script)], env=env, check=True,
+                           capture_output=True, cwd=str(self.home), input=payload, text=True)
+        self.assertEqual(snapshot(self.home / ".claude"), before)
+
+
 if __name__ == "__main__":
     unittest.main()
