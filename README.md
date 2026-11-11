@@ -1,41 +1,32 @@
 # Local Agent Kit
 
-Stand up a **fully working Claude Code agent — from zero, entirely on your own machine.**
-Global rules, a canonical identity, a 4-layer memory that survives `/compact`, self-learning from
-your corrections, and a curated skill set. No server. No database. No hosting. Just Claude Code.
+A working Claude Code setup on your own machine: your profile and rules in every session, memory
+per project that survives `/compact`, lessons from your corrections, and a curated skill set.
+No server, no database, no hosting. It works the same in the terminal (`claude`) and in the Code
+tab of the Claude desktop app.
 
-You clone this repo, run one installer, fill in who you are and what you need, and you have an agent
-that remembers, improves, and works from the command line.
-
----
-
-## What you get
-
-- **A persistent memory system** — your agent remembers decisions, context, and lessons across
-  sessions. Memory lives in plain markdown files, not in the chat that erases on `/compact`.
-- **Global + project rules** — one set of rules for everything you do (`~/.claude/`), plus
-  per-agent identity you personalize.
-- **Self-learning** — when you correct the agent, it captures the lesson and promotes recurring ones
-  into its own rules.
-- **A curated skill set** — voice transcription, web research, Google Workspace, markdown, and more.
-- **Automatic memory upkeep** — local scheduled jobs keep memory compact so your context stays lean.
-
-Everything runs locally: no server, no external memory service.
+You install it once. After that every project you open gets the same profile and rules, and any
+project you choose gets its own memory with one command.
 
 ---
 
-## Quickstart (3 steps)
+## How it is laid out
 
-**1. Install Claude Code + Superpowers** (once per machine)
+| Layer | Where | What it holds |
+|-------|-------|---------------|
+| **Global** | `~/.claude/agent-kit/` | your profile, rules, shared lessons, hooks, the `agent-kit` command |
+| **Project** | `<project>/.claude/core/` | this project's decisions, recent sessions, archive, lessons |
 
-```bash
-npm install -g @anthropic-ai/claude-code
-```
+The global layer is imported from `~/.claude/CLAUDE.md`, so it loads in every session in any folder.
+A project gets its memory only when you ask for it (`agent-kit new`); other folders stay untouched.
 
-Then open `claude`, log in, pick your model (`/model opus`), and install the Superpowers plugin.
-Full first-time setup: see [ARCHITECTURE.md](ARCHITECTURE.md) and `CHECKLIST.md`.
+---
 
-**2. Clone this kit and run the installer**
+## Quickstart
+
+**1. Claude Code** (once per machine): install it and log in. See [CHECKLIST.md](CHECKLIST.md).
+
+**2. The kit**
 
 ```bash
 git clone <this-repo-url> local-agent-kit
@@ -43,45 +34,47 @@ cd local-agent-kit
 bash install.sh
 ```
 
-The installer asks a few questions (agent name, role, your name, timezone, language) and scaffolds
-your global rules plus a personalized agent workspace. No hosts, no tokens, no server.
+It asks four things (your name, how to address you, timezone, language) and installs the global
+layer. Your existing `~/.claude/CLAUDE.md` and `settings.json` are kept: the kit adds a marked block
+and its hooks next to what is there. Re-running it upgrades the kit and keeps your edits.
 
-**3. Start your agent**
+**3. Your profile.** Open `claude` in any folder and type `/onboard`. It asks one question at a time
+and writes the answers into the global profile.
+
+**4. A project.** In a project folder say "new project" to the agent, or run:
 
 ```bash
-cd <your-agent-folder>
-claude
+"$HOME/.claude/agent-kit/bin/agent-kit" new .
 ```
 
-Your agent loads its identity and memory automatically. Talk to it. It remembers.
+If the folder already has your own `CLAUDE.md`, the command refuses and explains; add `--adopt`
+to add the kit block next to your text. The next session opened in that folder has its memory.
+
+To type plain `agent-kit`, add `$HOME/.claude/agent-kit/bin` to your PATH (see
+[CHECKLIST.md](CHECKLIST.md)); otherwise use the full path as above.
+
+**5. Optional upkeep.** `agent-kit maintain` tidies the memory of every registered project;
+`agent-kit cron install` runs it nightly.
 
 ---
 
 ## Requirements
 
-- macOS or Linux
-- Node.js 22+ (`node --version`)
-- An Anthropic subscription with Claude Code access
-- (Optional) API keys for individual skills — the checklist walks you through them; skills degrade
-  gracefully if a key is missing.
+- macOS or Linux (bash 3.2+ is enough, so the stock macOS shell works)
+- Python 3.8+
+- Node.js 18+ for memory recall and the learnings engine (without it both are skipped, the rest works)
+- Claude Code with a Claude subscription
+
+Details and known limits: [docs/compatibility.md](docs/compatibility.md).
 
 ---
 
 ## Where to go next
 
-- **[ARCHITECTURE.md](ARCHITECTURE.md)** — how the memory system, rules hierarchy, and recall work,
-  and why it's all local.
-- **`CHECKLIST.md`** — the fill-in-your-data checklist you complete after install.
-- **`examples/assistant/`** — a complete, filled reference agent (a personal
-  assistant-strategist-coach) so you can see the finished shape.
-- **`PROMPTS.md`** — the two prompts to paste into Claude Code: form your global rules, then create an agent.
-- **`WORKSPACE-SETUP.md`** — the exact, repeatable procedure to stand up a workspace agent with our
-  requirements baked in (invariants, per-agent presets, verification). Use this for every agent.
-- **`ONBOARDING.md`** — for whoever hands this kit out: how it fits together and how to support users.
+- **[CHECKLIST.md](CHECKLIST.md)** — from a clean Mac to a working setup, step by step.
+- **[ARCHITECTURE.md](ARCHITECTURE.md)** — how the layers, memory, recall and learning work.
+- **[docs/compatibility.md](docs/compatibility.md)** — platforms, versions, worktrees, cron on macOS.
+- **[ONBOARDING.md](ONBOARDING.md)** — for whoever hands this kit out.
+- **`examples/assistant/`** — filled profile and memory files, to see the finished shape.
 
 Licensed MIT (see `LICENSE`); bundled skills keep their own licenses (see `NOTICE.md`).
-
----
-
-*Built on Anthropic's Claude Code memory patterns and community best practices for setting up an
-agent from zero — localized to run without any server or hosting.*

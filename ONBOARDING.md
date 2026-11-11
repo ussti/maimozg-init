@@ -1,61 +1,70 @@
 # Onboarding (for the distributor)
 
-You hand this repo to people; they run one command and get a working local Claude Code agent. This
-page is for **you** — how it fits together, what to tell people, and how to keep it current.
+You hand this repo to people; they install it once and get a working local Claude Code setup. This
+page is for **you**: how it fits together, what to tell people, how to keep it current.
 
 ## What it is / isn't
 
-- **Is:** a from-zero setup for ONE local agent — global rules, identity, 4-layer memory, self-learning,
-  curated skills. Everything on the user's own machine.
-- **Isn't:** a server, a Telegram bot, a multi-agent swarm, or anything that needs hosting. No tokens
-  to hand out. No dependency on any private catalog.
+- **Is:** a global layer (profile, rules, shared lessons, hooks, skills) plus memory for any project
+  the user chooses. Everything stays on the user's own machine. Works in the terminal and in the
+  Code tab of the desktop app.
+- **Isn't:** a server, a chat bot, a plugin, a multi-agent swarm, or anything that needs hosting. No
+  tokens to hand out, no private catalog.
 
 ## The pieces
 
-| Layer | Where | What it does |
+| Piece | Where | What it does |
 |-------|-------|--------------|
-| Global rules | `~/.claude/CLAUDE.md` | one baseline for every project (language, tz, safety, style) |
-| Identity | `<agent>/.claude/CLAUDE.md` + `core/{USER,rules}.md` | who the agent is, who the user is |
-| Memory | `core/{warm,hot}`, `MEMORY.md`, `LEARNINGS.md` | survives `/compact`; auto-loads the top layers |
-| Recall | `hooks/local-recall.mjs` | greps the cold archive on each prompt (no server) |
-| Upkeep | `scripts/*` + local cron | keeps memory compact (deterministic, no LLM) |
-| Self-learning | `correction-detector` + `learnings-engine.mjs` | corrections become rules |
-| Skills | `skills/` + plugins | optional add-ons from neutral/official sources |
+| Global layer | `~/.claude/agent-kit/` + a block in `~/.claude/CLAUDE.md` | profile, rules and promoted lessons in every session |
+| Project memory | `<project>/.claude/core/` | decisions, handoff, archive, lessons of one project |
+| `agent-kit` | `~/.claude/agent-kit/bin/agent-kit` | `new`, `list`, `maintain`, `cron` |
+| Recall | `hooks/local-recall.mjs` | greps the current project's cold memory per prompt |
+| Lessons | `hooks/correction-detector.sh` | a correction becomes a project lesson; global only by promotion |
+| Upkeep | `scripts/*` via `agent-kit maintain` | keeps memory compact, no LLM |
+| Skills | `~/.claude/skills/` | onboard, new-project, reminders, research, voice, Google |
 
-## What a user does (3 steps)
+Details: [ARCHITECTURE.md](ARCHITECTURE.md).
 
-1. Install Claude Code + Superpowers (once).
-2. `git clone <repo> && cd local-agent-kit && bash install.sh` → answer prompts. The installer ends
-   with an **optional add-ons** step (Brave web-search, skill keys) so the
-   user reaches a complete setup in one pass — nothing important is left only in the checklist.
-3. Run `cd <agent> && claude` and type `/onboard`: one question at a time, the answers land in
-   `core/USER.md`, the style lines of `CLAUDE.md` / `rules.md` and `tools/TOOLS.md`.
+## What a user does
 
-`CHECKLIST.md` is their copy of this. `ARCHITECTURE.md` explains the how/why.
+1. Install Claude Code and log in with a subscription (once per machine).
+2. `git clone <repo> && cd local-agent-kit && bash install.sh` → four questions. The existing
+   `~/.claude/CLAUDE.md` and `settings.json` are kept.
+3. `/onboard` in any folder: one question at a time, answers go to the global profile.
+4. In each project that should remember: say "new project" or run `agent-kit new .`
+   (`agent-kit` lives in `~/.claude/agent-kit/bin`; CHECKLIST adds it to PATH).
 
-## Two honest deviations from the "canonical" server setup
+`CHECKLIST.md` is their copy of this.
 
-Tell people this up front so expectations are right:
+## What to tell people up front
 
-1. **Recall is keyword-based (grep), not semantic.** The always-loaded memory (identity/warm/hot) is
-   unaffected; only the cold-archive lookup is lexical. For a solo local agent this is enough.
-2. **CLI, not a chat bridge.** They talk to the agent via `claude`, not Telegram.
+1. **Recall is keyword-based, not semantic.** Decisions and handoff load in full; only the
+   cold-archive lookup matches words.
+2. **Memory is per project and opt-in.** A folder without `agent-kit new` gets the profile and rules
+   but keeps no journal. The desktop app must be opened on the project folder itself.
+3. **One project's memory never shows up in another.** Shared lessons move to the global layer only
+   when the user agrees.
 
 ## Support FAQ
 
-- **"Recall didn't find X."** It matches words, not meaning. Keep canonical keywords in `MEMORY.md`;
-  the agent can always read a file in full.
-- **"A skill says it needs a key."** Expected — key-gated skills stay inert without their key and
-  print what to set. Nothing else breaks.
-- **"Memory is getting big."** Confirm cron is installed (`crontab -l` shows 4 `local-agent-kit` jobs),
-  or run a rotation script by hand.
-- **"Can I run two agents?"** Yes — each is independent (its own folder, its own memory). They don't
-  share state or talk to each other.
+- **"It doesn't remember this project."** Check `.claude/core/` exists in that exact folder
+  (`agent-kit list`), and that the session was started there, not in a parent folder. In a git
+  worktree there is no handoff: see [docs/compatibility.md](docs/compatibility.md).
+- **"It added a block to my CLAUDE.md."** Expected: one marked block, the user's text stays. Re-running
+  the installer or `agent-kit new` rewrites only the block.
+- **"Recall didn't find X."** It matches words. Keep canonical keywords in `MEMORY.md`; the agent can
+  always read a file in full.
+- **"A skill says it needs a key."** Expected: key-gated skills stay inert and print what to set.
+- **"Memory is getting big."** Run `agent-kit maintain`, or check `crontab -l` has the `agent-kit`
+  line. On macOS a sleeping Mac skips cron runs.
 
 ## Keeping the kit current
 
-- It's a GitHub **template repo** — users click "Use this template" or clone.
+- Users upgrade by pulling the repo and re-running `bash install.sh`; it keeps their profile and
+  edits.
 - Bundled skills (`deep-research`, `skill-creator`) are pinned copies; refresh them from upstream when
-  you want (see `NOTICE.md` for sources). Plugin skills (superpowers, Brave) update themselves.
-- Run `bash tests/run-tests.sh` after any change — 44 checks cover templates, syntax, recall, a full
-  install, and that no server traces leak in.
+  you want (sources in `NOTICE.md`).
+- `templates/`, `hooks/`, `scripts/`, `skills/onboard` and `cron/install-cron.sh` are also synced
+  into `tg-agent-init`; see [docs/downstream-port.md](docs/downstream-port.md) before renaming them.
+- Run `bash tests/run-tests.sh` and the Python tests after any change; CI runs both on Linux and
+  macOS.

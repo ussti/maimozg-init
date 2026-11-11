@@ -40,6 +40,13 @@ OUT="$(echo '{"prompt":"what did we decide about widgets and gizmos?"}' | CLAUDE
 echo "$OUT" | grep -q 'Widget decision' && ok "recall hit" || bad "recall did not surface the note"
 EMPTY="$(echo '{"prompt":"zzz qqq"}' | CLAUDE_PROJECT_DIR="$RT" node "$KIT/hooks/local-recall.mjs")"
 [ -z "$EMPTY" ] && ok "no-match empty" || bad "no-match should be empty"
+# The project hook command from the template must exit 0 quietly when node is not on PATH.
+RECALL_CMD="$(python3 -c 'import json,sys; d=json.load(open(sys.argv[1]));
+print(d["hooks"]["UserPromptSubmit"][0]["hooks"][0]["command"])' "$KIT/templates/project/settings.json")"
+NONODE_OUT="$(echo '{"prompt":"widgets"}' | PATH="$RT/empty-bin" CLAUDE_PROJECT_DIR="$RT" /bin/sh -c "$RECALL_CMD" 2>&1)"
+NONODE_RC=$?
+[ "$NONODE_RC" -eq 0 ] && [ -z "$NONODE_OUT" ] && ok "recall hook without node exits 0 quietly" \
+  || bad "recall hook without node: rc=$NONODE_RC out=$NONODE_OUT"
 rm -rf "$RT"
 
 echo "== 5. Global install produces a valid layer =="
@@ -124,12 +131,12 @@ rm -rf "$TH"
 echo "== 6. No server / EdgeLab traces =="
 if grep -rniE 'telegram|gateway|systemd|g-?brain|swarm|dashi|qwwiwi|edgelab|:8768|:1933|167\.172' \
      "$KIT" --include='*.md' --include='*.sh' --include='*.mjs' --include='*.json' 2>/dev/null \
-   | grep -vE '/tests/run-tests.sh|/ONBOARDING.md|/NOTICE.md|/WORKSPACE-SETUP.md|/PROMPTS.md|/skills/deep-research/|/skills/skill-creator/|no server|without any server|REDACTED' \
+   | grep -vE '/tests/run-tests.sh|/ONBOARDING.md|/NOTICE.md|/skills/deep-research/|/skills/skill-creator/|no server|without any server|REDACTED' \
    | grep -q .; then
   bad "server/EdgeLab term leaked (see grep above)"
   grep -rniE 'telegram|gateway|systemd|g-?brain|swarm|dashi|qwwiwi|edgelab|:8768|:1933|167\.172' \
      "$KIT" --include='*.md' --include='*.sh' --include='*.mjs' --include='*.json' 2>/dev/null \
-   | grep -vE '/tests/run-tests.sh|/ONBOARDING.md|/NOTICE.md|/WORKSPACE-SETUP.md|/PROMPTS.md|/skills/deep-research/|/skills/skill-creator/|no server|without any server|REDACTED' | head
+   | grep -vE '/tests/run-tests.sh|/ONBOARDING.md|/NOTICE.md|/skills/deep-research/|/skills/skill-creator/|no server|without any server|REDACTED' | head
 else
   ok "clean"
 fi

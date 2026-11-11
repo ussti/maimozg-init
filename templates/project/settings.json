@@ -11,7 +11,7 @@
     "UserPromptSubmit": [
       {
         "hooks": [
-          { "type": "command", "command": "node \"$HOME/.claude/agent-kit/hooks/local-recall.mjs\"", "timeout": 10 }
+          { "type": "command", "command": "command -v node >/dev/null 2>&1 || exit 0; exec node \"$HOME/.claude/agent-kit/hooks/local-recall.mjs\"", "timeout": 10 }
         ]
       }
     ],

@@ -1,0 +1,54 @@
+name: test
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Versions
+        run: /bin/bash --version | head -1; python3 --version; node --version
+      # /bin/bash is 3.2 on macOS: the floor the kit promises.
+      - name: Self-test
+        run: /bin/bash tests/run-tests.sh
+      - name: Python tests
+        working-directory: scripts/tests
+        run: python3 -m unittest discover -p 'test_*.py'
+      - name: Node tests
+        run: node --test scripts/learnings-engine.test.mjs
+
+  floor:
+    name: python 3.8 + node 18
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.8'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 18
+      - name: Versions
+        run: python3 --version; node --version
+      - name: Self-test
+        run: bash tests/run-tests.sh
+      - name: Python tests
+        working-directory: scripts/tests
+        run: python3 -m unittest discover -p 'test_*.py'
+      - name: Node tests
+        run: node --test scripts/learnings-engine.test.mjs
