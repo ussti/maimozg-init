@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Self-test for the Local Agent Kit. No network. Run: bash tests/run-tests.sh
-# Verifies templates, syntax, recall, a full install, and that no server/EdgeLab traces leak.
+# Verifies templates, syntax, recall, a full global install, and that no server/EdgeLab traces leak.
 set -uo pipefail
 
 KIT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -9,22 +9,27 @@ ok()   { PASS=$((PASS+1)); printf '  ok   %s\n' "$1"; }
 bad()  { FAIL=$((FAIL+1)); printf '  FAIL %s\n' "$1"; }
 
 echo "== 1. Templates present =="
-for f in CLAUDE.md.template settings.json.template global-CLAUDE.md.template \
+for f in global/CLAUDE.md.template global/claude-block.md global/rules.md.template \
+         global/settings.json global/TOOLS.md.template \
+         CLAUDE.md.template settings.json.template \
          core/USER.md.template core/rules.md.template \
          core/MEMORY.md.template core/LEARNINGS.md.template core/warm/decisions.md.template \
-         core/hot/recent.md.template core/hot/handoff.md.template tools/TOOLS.md.template; do
+         core/hot/recent.md.template core/hot/handoff.md.template tools/TOOLS.md.template \
+         project/CLAUDE.md.template project/settings.json project/LEARNINGS.md.template; do
   [ -f "$KIT/templates/$f" ] && ok "$f" || bad "missing template $f"
 done
 
-echo "== 2. settings.json template is valid JSON =="
-python3 -c "import json;json.load(open('$KIT/templates/settings.json.template'))" 2>/dev/null \
-  && ok "valid JSON" || bad "invalid settings.json.template"
+echo "== 2. settings templates are valid JSON =="
+for j in global/settings.json project/settings.json settings.json.template; do
+  python3 -c "import json,sys;json.load(open(sys.argv[1]))" "$KIT/templates/$j" 2>/dev/null \
+    && ok "valid JSON $j" || bad "invalid $j"
+done
 
 echo "== 3. Syntax: node + bash =="
 for m in "$KIT"/hooks/*.mjs "$KIT"/scripts/*.mjs; do
   node --check "$m" 2>/dev/null && ok "node $(basename "$m")" || bad "node --check $(basename "$m")"
 done
-for s in "$KIT"/hooks/*.sh "$KIT"/scripts/*.sh "$KIT"/install.sh "$KIT"/cron/install-cron.sh; do
+for s in "$KIT"/hooks/*.sh "$KIT"/scripts/*.sh "$KIT"/bin/agent-kit "$KIT"/install.sh "$KIT"/cron/install-cron.sh; do
   bash -n "$s" 2>/dev/null && ok "bash -n $(basename "$s")" || bad "bash -n $(basename "$s")"
 done
 
@@ -35,54 +40,118 @@ OUT="$(echo '{"prompt":"what did we decide about widgets and gizmos?"}' | CLAUDE
 echo "$OUT" | grep -q 'Widget decision' && ok "recall hit" || bad "recall did not surface the note"
 EMPTY="$(echo '{"prompt":"zzz qqq"}' | CLAUDE_PROJECT_DIR="$RT" node "$KIT/hooks/local-recall.mjs")"
 [ -z "$EMPTY" ] && ok "no-match empty" || bad "no-match should be empty"
+# The project hook command from the template must exit 0 quietly when node is not on PATH.
+RECALL_CMD="$(python3 -c 'import json,sys; d=json.load(open(sys.argv[1]));
+print(d["hooks"]["UserPromptSubmit"][0]["hooks"][0]["command"])' "$KIT/templates/project/settings.json")"
+NONODE_OUT="$(echo '{"prompt":"widgets"}' | PATH="$RT/empty-bin" CLAUDE_PROJECT_DIR="$RT" /bin/sh -c "$RECALL_CMD" 2>&1)"
+NONODE_RC=$?
+[ "$NONODE_RC" -eq 0 ] && [ -z "$NONODE_OUT" ] && ok "recall hook without node exits 0 quietly" \
+  || bad "recall hook without node: rc=$NONODE_RC out=$NONODE_OUT"
 rm -rf "$RT"
 
-echo "== 5. Full install produces a valid agent =="
+echo "== 5. Global install produces a valid layer =="
 TH="$(mktemp -d)"
-printf '\n\n\n\n\n\n\n\n\n%s\nn\nn\nn\n' "$TH/agents" | HOME="$TH" bash "$KIT/install.sh" >/dev/null 2>&1
-A="$TH/agents/assistant/.claude"
-[ -f "$A/CLAUDE.md" ] && ok "agent scaffolded" || bad "install did not scaffold"
-if grep -rq '{{' "$A"/*.md "$A"/core 2>/dev/null; then bad "unfilled placeholders remain"; else ok "no unfilled placeholders"; fi
-python3 -c "import json;json.load(open('$A/settings.json'))" 2>/dev/null && ok "agent settings.json valid" || bad "agent settings.json invalid"
+HOME="$TH" bash "$KIT/install.sh" --yes --name Tester >/dev/null 2>&1 \
+  && ok "installer exits 0" || bad "installer failed"
+G="$TH/.claude"
+A="$G/agent-kit"
+[ -f "$A/core/USER.md" ] && [ -f "$A/core/rules.md" ] && ok "global core installed" \
+  || bad "global core missing"
+if grep -rq '{{' "$A/core" "$A/tools" 2>/dev/null; then bad "unfilled placeholders remain"; else ok "no unfilled placeholders"; fi
+python3 -c "import json,sys;json.load(open(sys.argv[1]))" "$G/settings.json" 2>/dev/null \
+  && ok "global settings.json valid" || bad "global settings.json invalid"
+grep -q 'agent-kit/hooks/block-dangerous.sh' "$G/settings.json" \
+  && ok "guard hook registered" || bad "guard hook not registered"
+grep -q '@~/.claude/agent-kit/core/rules.md' "$G/CLAUDE.md" \
+  && ok "global CLAUDE.md imports the kit" || bad "global CLAUDE.md lacks imports"
 [ -f "$A/hooks/local-recall.mjs" ] && ok "recall hook installed" || bad "recall hook missing"
 [ -x "$A/scripts/rotate-warm.sh" ] && ok "rotation script executable" || bad "rotation script not executable"
-[ ! -e "$A/core/AGENTS.md" ] && ok "no AGENTS.md in the base layer" || bad "AGENTS.md installed"
-python3 - "$A/core/USER.md" <<'PY2' && ok "every USER.md heading has an onboard slot" || bad "USER.md heading without slot"
+[ -f "$A/scripts/memory-files.py" ] && ok "memory helper installed" || bad "memory helper missing"
+[ ! -e "$A/scripts/tests" ] && ok "tests not installed" || bad "tests leaked into the payload"
+python3 - "$A/core/USER.md" <<'PY2' && ok "every USER.md heading has a slot or a default" || bad "USER.md heading is empty"
 import re, sys
 parts = re.split(r"^## ", open(sys.argv[1]).read(), flags=re.M)[1:]
-sys.exit(0 if parts and all("<!-- onboard:" in s for s in parts) else 1)
+sys.exit(0 if parts and all("<!-- onboard:" in s or "\n- " in s for s in parts) else 1)
 PY2
-G="$TH/.claude"
-grep -q '^## Git' "$G/CLAUDE.md" && grep -q '^## Code style' "$G/CLAUDE.md" \
+grep -q '^## Git' "$A/core/rules.md" && grep -q '^## Code style' "$A/core/rules.md" \
   && ok "global rules carry git + code style" || bad "global rules miss git/code style"
 [ -f "$G/rules/python.md" ] && [ -f "$G/rules/bash.md" ] && [ -f "$G/rules/typescript.md" ] \
   && ok "language rules installed" || bad "language rules missing"
-OS="$A/skills/onboard/onboard_slots.py"
-[ -f "$A/skills/onboard/SKILL.md" ] && [ -f "$OS" ] && ok "onboard skill installed" || bad "onboard skill missing"
-N="$(cd "$A/.." && python3 "$OS" list | python3 -c 'import json,sys;print(len(json.load(sys.stdin)))')"
-[ "$N" = "10" ] && ok "onboard lists 10 slots" || bad "onboard lists $N slots, expected 10"
-echo "- Test profile line" | (cd "$A/.." && python3 "$OS" fill core/USER.md#profile) \
+[ -f "$G/skills/research-deep/SKILL.md" ] && ok "bundled sub-skills flattened" \
+  || bad "deep-research sub-skills not discoverable"
+OS="$G/skills/onboard/onboard_slots.py"
+[ -f "$G/skills/onboard/SKILL.md" ] && [ -f "$OS" ] && ok "onboard skill installed" || bad "onboard skill missing"
+N="$(python3 "$OS" list --root "$A" | python3 -c 'import json,sys;print(len(json.load(sys.stdin)))')"
+[ "$N" = "5" ] && ok "onboard lists 5 slots" || bad "onboard lists $N slots, expected 5"
+echo "- Test profile line" | python3 "$OS" fill core/USER.md#profile --root "$A" \
   && grep -q 'Test profile line' "$A/core/USER.md" && ok "onboard fill writes the answer" \
   || bad "onboard fill failed"
 N2="$(python3 "$OS" list --root "$A" | python3 -c 'import json,sys;print(len(json.load(sys.stdin)))')"
-[ "$N2" = "9" ] && ok "filled slot is closed" || bad "after fill $N2 slots, expected 9"
+[ "$N2" = "4" ] && ok "filled slot is closed" || bad "after fill $N2 slots, expected 4"
 RC=0; printf 'key sk-%s\n' "abcdefghijklmnopqrstuvwxyz0123" \
   | python3 "$OS" fill tools/TOOLS.md#services --root "$A" 2>/dev/null || RC=$?
 [ "$RC" = "3" ] && ! grep -q 'abcdefghijklmnop' "$A/tools/TOOLS.md" \
   && ok "onboard refuses a key" || bad "onboard accepted a key (rc=$RC)"
+PJ="$TH/some project"; mkdir -p "$PJ"
+OUT="$(cd "$PJ" && HOME="$TH" python3 "$OS" list 2>"$TH/onboard.err")"
+N3="$(printf '%s' "$OUT" | python3 -c 'import json,sys;print(len(json.load(sys.stdin)))')"
+[ "$N3" = "4" ] && grep -qF "profile: $A" "$TH/onboard.err" && [ ! -e "$PJ/.claude" ] \
+  && ok "onboard from a project folder edits the global profile" \
+  || bad "onboard from a project folder: $N3 slots, $(cat "$TH/onboard.err")"
+(cd "$PJ" && echo "- Global link line" | HOME="$TH" python3 "$OS" fill core/USER.md#links \
+  2>/dev/null) && grep -q 'Global link line' "$A/core/USER.md" && [ ! -e "$PJ/.claude" ] \
+  && ok "onboard fill from a project folder writes the global profile" \
+  || bad "onboard fill from a project folder did not reach the global profile"
+LW="$TH/legacy ws"; mkdir -p "$LW/.claude/core" "$LW/sub dir"
+printf '# USER\n\n## Goals\n\n<!-- onboard: Legacy goals? -->\n' > "$LW/.claude/core/USER.md"
+(cd "$LW/sub dir" && echo "- Legacy goal" | HOME="$TH" python3 "$OS" fill core/USER.md#goals \
+  2>"$TH/legacy.err") && grep -q 'Legacy goal' "$LW/.claude/core/USER.md" \
+  && ! grep -q 'Legacy goal' "$A/core/USER.md" && grep -qF "profile: $LW/.claude" "$TH/legacy.err" \
+  && ok "a legacy workspace above the folder wins" || bad "legacy precedence: $(cat "$TH/legacy.err")"
+(cd "$LW/sub dir" && echo "- Forced goal" | HOME="$TH" python3 "$OS" fill core/USER.md#goals \
+  --global 2>"$TH/global.err") && grep -q 'Forced goal' "$A/core/USER.md" \
+  && ! grep -q 'Forced goal' "$LW/.claude/core/USER.md" && grep -qF "profile: $A" "$TH/global.err" \
+  && [ ! -e "$LW/sub dir/.claude" ] && ok "--global edits the global profile" \
+  || bad "--global: $(cat "$TH/global.err")"
+[ -f "$G/skills/new-project/SKILL.md" ] && ok "new-project skill installed" \
+  || bad "new-project skill missing"
+RS="$G/skills/quick-reminders/scripts/reminders.sh"
+(cd "$PJ" && HOME="$TH" CLAUDE_PROJECT_DIR="$PJ" bash "$RS" add "test reminder" >/dev/null) \
+  && grep -q 'test reminder' "$A/core/reminders.md" && [ ! -e "$PJ/.claude" ] \
+  && ok "reminders go to the global layer" || bad "reminders wrote into the project"
+RC=0; HOME="$TH" bash "$RS" done 1 >/dev/null 2>&1 || RC=$?
+RC2=0; HOME="$TH" bash "$RS" done '1;d' >/dev/null 2>&1 || RC2=$?
+[ "$RC" = "1" ] && [ "$RC2" = "1" ] && grep -q '^# Reminders' "$A/core/reminders.md" \
+  && ok "reminders done refuses a non-reminder line" || bad "reminders done rc=$RC/$RC2"
+HOME="$TH" bash "$KIT/install.sh" --yes --name Tester >/dev/null 2>&1 \
+  && grep -q 'Test profile line' "$A/core/USER.md" && ok "rerun keeps the onboarded profile" \
+  || bad "rerun lost the onboarded profile"
 rm -rf "$TH"
 
-echo "== 6. No server / EdgeLab traces outside optional/ =="
+echo "== 6. No server / EdgeLab traces =="
 if grep -rniE 'telegram|gateway|systemd|g-?brain|swarm|dashi|qwwiwi|edgelab|:8768|:1933|167\.172' \
      "$KIT" --include='*.md' --include='*.sh' --include='*.mjs' --include='*.json' 2>/dev/null \
-   | grep -vE '/optional/|/tests/run-tests.sh|/ONBOARDING.md|/NOTICE.md|/WORKSPACE-SETUP.md|/PROMPTS.md|/skills/deep-research/|/skills/skill-creator/|no server|without any server|REDACTED' \
+   | grep -vE '/tests/run-tests.sh|/ONBOARDING.md|/NOTICE.md|/skills/deep-research/|/skills/skill-creator/|no server|without any server|REDACTED' \
    | grep -q .; then
   bad "server/EdgeLab term leaked (see grep above)"
   grep -rniE 'telegram|gateway|systemd|g-?brain|swarm|dashi|qwwiwi|edgelab|:8768|:1933|167\.172' \
      "$KIT" --include='*.md' --include='*.sh' --include='*.mjs' --include='*.json' 2>/dev/null \
-   | grep -vE '/optional/|/tests/run-tests.sh|/ONBOARDING.md|/NOTICE.md|/WORKSPACE-SETUP.md|/PROMPTS.md|/skills/deep-research/|/skills/skill-creator/|no server|without any server|REDACTED' | head
+   | grep -vE '/tests/run-tests.sh|/ONBOARDING.md|/NOTICE.md|/skills/deep-research/|/skills/skill-creator/|no server|without any server|REDACTED' | head
 else
   ok "clean"
+fi
+
+if grep -rliI 'openviking' "$KIT" --exclude-dir=.git --exclude=run-tests.sh | grep -q .; then
+  bad "OpenViking is still referenced"
+else
+  ok "no OpenViking references"
+fi
+
+echo "== 7. Python unit + install tests =="
+if python3 -m unittest discover -s "$KIT/scripts/tests" -q >/dev/null 2>&1; then
+  ok "python tests (memory scripts, kit-config, installer)"
+else
+  bad "python tests (run: python3 -m unittest discover -s scripts/tests)"
 fi
 
 echo

@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// learnings-engine.mjs -- Learnings System v2 engine for Maimozg.
+// learnings-engine.mjs -- Learnings System v2 engine.
 //
 // Three layers (see skills/learnings/SKILL.md):
 //   Layer 1  Episodes   core/learnings/episodes.jsonl  (append-only, source of truth)
@@ -11,7 +11,7 @@
 // EXEMPT from decay and surfaced into every session by the `promoted` command (which
 // the SessionStart inject hook prints to context). Promotion NEVER auto-edits the RED
 // files rules.md / CLAUDE.md; the canon lives in the GREEN learnings tier instead, so
-// the loop closes without a human pasting into a RED file. Kris still approves each
+// the loop closes without a human pasting into a RED file. The operator still approves each
 // promotion (weekly lint surfaces PROMOTE candidates); she just no longer has to hand-
 // edit a protected file for the lesson to become permanent.
 //
@@ -149,7 +149,7 @@ export function ruleSimilarity(a, b) {
 // Drafts are never merge targets: every draft carries the SAME placeholder rule,
 // so unrelated corrections all matched each other at sim 1.0 and collapsed into
 // one episode with an inflated freq, which dragged it into the HOT bucket
-// (brandmozg, 2026-07-31: EP-20260709-001 reached freq5 from unrelated flags).
+// (field report 2026-07-31: EP-20260709-001 reached freq5 from unrelated flags).
 export function findSimilarActive(episodes, rule, threshold = MERGE_THRESHOLD) {
   let best = null;
   let bestSim = 0;

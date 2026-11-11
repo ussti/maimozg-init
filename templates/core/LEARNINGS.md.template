@@ -1,7 +1,8 @@
-# LEARNINGS
+# LEARNINGS -- global
 
-_Lessons from mistakes. Promoted from `core/learnings/episodes.jsonl` by the self-learning engine._
-_Read on demand._
+_Cross-project lessons, loaded into every session. Keep it short: only lessons that hold for_
+_every project and name no client, person, path or project detail, each one promoted with the_
+_operator's agreement. Project lessons live in `<project>/.claude/core/LEARNINGS.md`._
 
 | Date | Trigger | Lesson | Applied to |
 |------|---------|--------|------------|

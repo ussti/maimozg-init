@@ -1,104 +1,134 @@
 # Architecture
 
-How the kit works, and why it's all local. Read this once — it explains every folder the installer
-creates and every mechanism your agent relies on.
+How the kit works and why it is all local. It covers every folder the installer and
+`agent-kit new` create and every mechanism the agent relies on.
 
-The one idea underneath everything: **memory lives in files, not in the chat.** The conversation is
-erased on `/compact`; markdown files persist and auto-load into every new session. That is what makes
-the agent feel like it remembers you.
-
----
-
-## 1. Two levels of rules: global and project
-
-Claude Code loads rules from most-specific to least-specific. The kit uses two levels:
-
-| Level | Location | What it holds | Who it applies to |
-|-------|----------|---------------|-------------------|
-| **Global** | `~/.claude/CLAUDE.md` | Your baseline rules — language, timezone, safety, style | Every project on your machine |
-| **Project** | `<agent>/.claude/CLAUDE.md` | This agent's identity, role, and memory | Only this agent |
-
-More specific wins: a project rule overrides the global one. Write things once at the global level;
-specialize per agent only where they differ.
-
-Per-language conventions live in `~/.claude/rules/{bash,python,typescript}.md`: every agent
-writes scripts sooner or later, so they are installed for everyone.
+The idea underneath: **memory lives in files, not in the chat.** `/compact` erases the
+conversation, while markdown files persist and load into every new session.
 
 ---
 
-## 2. The 4-layer memory
+## 1. Two layers: global and project
 
-Your agent's memory is a pyramid. Only the top layers load automatically; the cold archive is read
-on demand. This keeps every session's starting context small (~3% of the window) while nothing is
-ever lost.
+| Layer | Where | Holds | Loads in |
+|-------|-------|-------|----------|
+| **Global** | `~/.claude/agent-kit/` | your profile, rules, shared lessons, hooks, scripts, the `agent-kit` command | every session, any folder |
+| **Project** | `<project>/.claude/core/` | this project's decisions, recent sessions, archive, lessons | sessions opened in that project |
 
-| Layer | Files | Loads automatically? | Purpose |
-|-------|-------|----------------------|---------|
-| **IDENTITY** | `CLAUDE.md`, `core/USER.md`, `core/rules.md` | Yes (`@include`) | Who the agent is, who you are, the rules |
-| **WARM** | `core/warm/decisions.md` | Yes | Key decisions from the last ~14 days |
-| **HOT** | `core/hot/handoff.md` | Yes | The last ~10 conversation entries |
-| **COLD** | `core/MEMORY.md`, `core/LEARNINGS.md`, `archive/` | No — read on demand | Long-term archive and lessons |
+The global layer is wired through a marked block in `~/.claude/CLAUDE.md`:
 
-`core/hot/recent.md` is the full running journal. It grows continuously and is **never** loaded into
-context — only the compact `handoff.md` is. That is the whole trick to staying lean.
+```
+<!-- agent-kit:begin -->
+## Agent kit
+Global layer of the Local Agent Kit. Edit the files themselves, not these lines.
+@~/.claude/agent-kit/core/USER.md
+@~/.claude/agent-kit/core/rules.md
+@~/.claude/agent-kit/core/LEARNINGS.md
+<!-- agent-kit:end -->
+```
 
----
+Your own text in `~/.claude/CLAUDE.md` stays outside the block; re-running `install.sh` rewrites only
+the block. Language conventions go to `~/.claude/rules/{bash,python,typescript}.md`, only where you
+have none.
 
-## 3. Recall: finding the right memory at the right moment
+A project gets its layer only from `agent-kit new`. It creates `.claude/core/` and adds a second
+marked block (`agent-kit-project`) to the project's `CLAUDE.md` that imports the project's decisions
+and handoff. Any folder without `.claude/core/` stays untouched: no hook writes there.
 
-The identity/warm/hot layers load every session on their own. The **cold archive** does not — so when
-your prompt touches something recorded there, the kit surfaces it for you.
-
-**Default recall is local and keyword-based.** A `UserPromptSubmit` hook (`local-recall.mjs`) reads
-your prompt, extracts the salient words, greps the cold corpus (`MEMORY.md`, `LEARNINGS.md`,
-`decisions.md`, `handoff.md`, `archive/`), scores matches by overlap and recency, and injects the top
-few as context — wrapped so the agent sees them as relevant memory.
-
-This is pure filesystem + grep: no database, no embeddings, no network. It is deterministic and
-transparent — you can always see why something matched. Its limit is that it matches words, not
-meaning: a query phrased with different words than the stored note may miss. Mitigations: keep
-canonical tags in `MEMORY.md`, and the agent can always read a file in full.
-
-**Optional semantic recall (OpenViking).** If you want meaning-based recall over a large archive, the
-`optional/openviking/` module wires the agent to a locally running OpenViking instance. It is **off by
-default** and entirely optional — the kit is complete without it.
+**What counts as a kit project:** `.claude` and `.claude/core` are both real directories (not
+symlinks). Only `agent-kit new` creates `.claude/core`; no skill or hook does.
 
 ---
 
-## 4. Keeping memory compact (local scheduled jobs)
+## 2. Project memory
 
-Memory would bloat without upkeep, so the kit ships small maintenance scripts run by your machine's
-own scheduler (`cron` on Linux, `launchd` on macOS) — no server involved:
+| Layer | File | Loads automatically? | Purpose |
+|-------|------|----------------------|---------|
+| **WARM** | `core/warm/decisions.md` | yes (import) | this project's decisions, last ~14 days |
+| **HOT** | `core/hot/handoff.md` | yes (import) | the last ~10 session entries |
+| **COLD** | `core/MEMORY.md`, `core/LEARNINGS.md`, `core/archive/` | no, read on demand or by recall | long-term archive and lessons |
+
+`core/hot/recent.md` is the full running journal. It is never imported, only the compact
+`handoff.md` is, which keeps the starting context small.
+
+Profile and rules are global, so they load once for every project instead of being copied into each.
+Decisions are per project: what was decided for one client does not appear in another.
+
+`hot/`, `settings.local.json`, `logs/` and `backups/` are added to the project's `.gitignore`. The
+session journal stays on your machine; decisions, MEMORY and lessons can be committed with the
+project if you want them shared.
+
+---
+
+## 3. Hooks
+
+| Scope | Event | Hook | What it does |
+|-------|-------|------|--------------|
+| global (`~/.claude/settings.json`) | PreToolUse | `block-dangerous.sh` | blocks destructive shell commands |
+| global | PreToolUse | `protect-files.sh` | keeps the agent out of secret files |
+| global | UserPromptSubmit | `correction-detector.sh` | spots corrections, asks the agent to record the lesson |
+| project (`.claude/settings.local.json`) | UserPromptSubmit | `local-recall.mjs` | surfaces matching cold memory |
+| project | PostToolUse (Bash) | `log-commands.sh` | logs commands to `.claude/logs/` |
+| project | PreCompact | `precompact-backup.sh` | saves the transcript to `.claude/backups/` before `/compact` |
+| project | Stop | `write-handoff.sh` | appends the turn to `hot/recent.md`, rebuilds `handoff.md` |
+
+`install.sh` merges the global hooks into your existing `settings.json` without touching your other
+entries. Every hook exits 0 on any error, so a broken hook never breaks a turn.
+
+---
+
+## 4. Recall
+
+The warm and hot layers load on their own; the cold layer does not. `local-recall.mjs` reads your
+prompt, takes its salient words, greps the current project's cold memory (`hot/recent.md`,
+`MEMORY.md`, `LEARNINGS.md`, `archive/`), scores matches by overlap and recency and injects the top
+few as context.
+
+It reads only `$CLAUDE_PROJECT_DIR/.claude/core`, so another project's memory never surfaces. It is
+plain filesystem and string matching: no database, no embeddings, no network. The limit: it matches
+words, not meaning. Keep canonical keywords in `MEMORY.md`; the agent can always read a file in full.
+
+---
+
+## 5. Lessons from corrections
+
+When you correct the agent ("no", "that's wrong", "I already told you"), `correction-detector.sh`
+asks it to record the lesson. Inside a kit project the lesson goes to that project's
+`core/LEARNINGS.md`.
+
+A lesson reaches the global `~/.claude/agent-kit/core/LEARNINGS.md` only by promotion: it must hold
+for every project, name no client, person, path or project detail, and you must agree. The global
+journal loads everywhere, so this keeps project details from leaking into other projects.
+
+`scripts/learnings-engine.mjs` scores lessons by recency, frequency and impact and archives stale
+ones. It works on the global journal by default; `LEARNINGS_FILE` points it at a project's journal.
+
+---
+
+## 6. Upkeep
+
+Memory grows without upkeep. `agent-kit maintain` runs four deterministic scripts (no LLM) over every
+registered project:
 
 | Script | What it does |
 |--------|--------------|
-| `rotate-warm.sh` | Moves WARM entries older than ~14 days down to COLD |
-| `trim-hot.sh` | Compresses HOT entries older than ~24h into WARM |
-| `compress-warm.sh` | Re-compresses WARM when it grows past a size threshold |
-| `memory-rotate.sh` | Archives COLD when it grows past a size threshold |
+| `rotate-warm.sh` | moves decisions older than ~14 days to `MEMORY.md` |
+| `trim-hot.sh` | trims `hot/recent.md` and `handoff.md` by size, marks a stale handoff |
+| `compress-warm.sh` | compresses `decisions.md` when it grows past a threshold |
+| `memory-rotate.sh` | archives cold memory past a threshold, keeping the `MEMORY.md` index |
 
-The installer sets these up locally. Skip them and memory still works — it just grows larger over time.
-
----
-
-## 5. Self-learning: the agent improves from your corrections
-
-When you correct the agent ("no", "that's wrong", "I already told you"), a hook detects it and captures
-an episode to `core/learnings/episodes.jsonl`. Episodes are scored by recency, frequency, and impact.
-A recurring or high-impact lesson gets **promoted** into the agent's actual rules; a stale one is
-archived. Over time the agent stops repeating mistakes — without you editing rules by hand.
+Projects are registered in `~/.claude/agent-kit/projects.json` by `agent-kit new`; `agent-kit list`
+shows them. `agent-kit cron install` adds one tagged crontab line that runs `maintain` nightly. Skip
+it and memory still works, it just grows.
 
 ---
 
-## 6. One agent, writing to itself
+## 7. Skills
 
-This kit sets up a **single agent per workspace**. Each agent owns its memory and writes only to its
-own files — there is no shared memory and no coordination between agents. If you run more than one
-agent, they are independent instances, not a team. (That is a deliberate choice: it keeps the system
-simple, portable, and easy to reason about. Multi-agent coordination is out of scope here.)
-
-The `examples/assistant/` folder is one complete, filled agent — a personal
-assistant-strategist-coach — so you can see the finished shape before building your own.
+Skills install to `~/.claude/skills/<name>`, so they work from any folder. `onboard` edits the global
+profile; `new-project` runs `agent-kit new` for the current folder and asks before adopting an
+existing `CLAUDE.md`; `quick-reminders` keeps its state in the global layer. Key-gated skills
+(voice, search, Google) stay inert until their key is set.
 
 ---
 
@@ -106,25 +136,35 @@ assistant-strategist-coach — so you can see the finished shape before building
 
 ```
 ~/.claude/
-  CLAUDE.md                global rules (all projects)
-  rules/{bash,python,typescript}.md   language conventions
+  CLAUDE.md                   your text + the agent-kit import block
+  settings.json               your settings + the global hooks
+  rules/{bash,python,typescript}.md
+  skills/<name>/              kit skills
+  agent-kit/
+    VERSION
+    projects.json             registered projects
+    bin/agent-kit             new | list | maintain | cron
+    core/USER.md              your profile
+    core/rules.md             boundaries and style
+    core/LEARNINGS.md         promoted lessons (all projects)
+    core/learnings/episodes.jsonl
+    tools/TOOLS.md            tools reference, read on demand
+    hooks/  scripts/  templates/
 
-<agent>/.claude/
-  CLAUDE.md                SOUL + @includes (identity)
-  core/
-    USER.md                your profile (@include)
-    rules.md               boundaries, red lines (@include)
-    warm/decisions.md      decisions, ~14 days (@include)
-    hot/handoff.md         last ~10 entries (@include)
-    hot/recent.md          full journal (never loaded)
-    MEMORY.md              cold archive index
-    LEARNINGS.md           lessons from mistakes
-    learnings/episodes.jsonl   self-learning capture
-  tools/TOOLS.md           tools reference (read on demand)
-  skills/                  curated skills
-  hooks/                   safety, logging, recall, handoff, learning
-  scripts/                 memory maintenance
+~/.config/agent-kit/          private (0700): skill keys
+
+<project>/
+  CLAUDE.md                   your text + the agent-kit-project import block
+  .claude/
+    settings.local.json       project hooks (gitignored)
+    core/
+      MEMORY.md               cold index
+      LEARNINGS.md            this project's lessons
+      warm/decisions.md       imported
+      hot/handoff.md          imported (gitignored)
+      hot/recent.md           full journal (gitignored)
+      archive/
+    logs/  backups/           gitignored
 ```
 
-*This architecture follows Anthropic's Claude Code memory patterns and community best practices for a
-from-zero agent, localized to run with no server or hosting of any kind.*
+Platform limits (worktrees, cron on macOS): [docs/compatibility.md](docs/compatibility.md).

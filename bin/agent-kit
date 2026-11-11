@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+# agent-kit: project commands of the Local Agent Kit.
+#   new, list        -> scripts/project-scaffold.py
+#   maintain, cron   -> scripts/maintain.py
+# See `agent-kit <command> --help`.
+set -euo pipefail
+
+AK="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+SCAFFOLD="$AK/scripts/project-scaffold.py"
+MAINTAIN="$AK/scripts/maintain.py"
+
+case "${1:-}" in
+  maintain|cron) TARGET="$MAINTAIN" ;;
+  *) TARGET="$SCAFFOLD" ;;
+esac
+[ -f "$TARGET" ] || { echo "agent-kit: $TARGET missing; re-run install.sh" >&2; exit 1; }
+exec python3 "$TARGET" "$@"

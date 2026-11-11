@@ -1,83 +1,77 @@
-# Checklist — from clone to a working agent
+# Checklist — from a clean Mac to a working setup
 
-Do these in order. Steps 1–4 are the whole setup; 5–7 are optional polish. Prefer pasting over typing?
-The two prompts in `PROMPTS.md` do steps 2 and 3 for you.
+Steps 1–4 are the whole setup, about 15 minutes. Steps 5–7 are optional.
 
-## 1. Prepare your Mac (once)
+## 1. Prepare the Mac (once)
 
-Starting from a clean Mac? Install the basics first (skip any you already have). A modern terminal
-like [Warp](https://warp.dev) is nice but optional — the built-in Terminal works.
+Skip anything you already have.
 
-- [ ] **Homebrew** (package manager):
+- [ ] **Homebrew**:
       `/bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"`
-- [ ] **Node + Git**: `brew install node git`
-      (Node runs the memory engine; Git syncs your agents to GitHub)
+- [ ] Run the two `eval ... brew shellenv` lines Homebrew prints at the end (on Apple Silicon it
+      lives in `/opt/homebrew` and is not on PATH until you do), then open a new terminal.
+- [ ] **Node, Git, Python**: `brew install node git python`
+- [ ] **Claude Code**: `curl -fsSL https://claude.ai/install.sh | bash`
+- [ ] `claude` → log in **with your subscription** (Pro/Max), not an API key → `/exit`
 
-Install **Claude Code** — the terminal agent, NOT Claude Desktop:
+The desktop app works too: its Code tab runs the same Claude Code locally and reads the same
+`~/.claude`, so everything below applies to it.
 
-- [ ] `curl -fsSL https://claude.ai/install.sh | bash`  (or `npm install -g @anthropic-ai/claude-code`)
-- [ ] `claude` → on first run, log in **by subscription** (Pro/Max) — not an API key
-- [ ] `/model opus`
-
-Install **Superpowers** (planning / TDD / debugging / review skills):
-
-- [ ] `claude plugin marketplace add obra/superpowers`
-- [ ] `claude plugin install superpowers@superpowers-dev`
-
-## 2. Form your global rules (once)
-
-Your global `~/.claude/CLAUDE.md` applies to **every** project on the machine — form it once, from who
-you are. This is a real step, not just an installer side effect.
-
-- [ ] Use **Prompt 1** in `PROMPTS.md` — it asks your name, timezone, language, role, and communication
-      style, then writes `~/.claude/CLAUDE.md` from `templates/global-CLAUDE.md.template`
-- [ ] Or edit `~/.claude/CLAUDE.md` by hand (the installer drops a basic one if none exists — personalize it)
-
-## 3. Run the installer (creates the agent)
+## 2. Install the kit (once)
 
 - [ ] `git clone <this-repo> local-agent-kit && cd local-agent-kit`
-- [ ] `bash install.sh` — or use **Prompt 2** in `PROMPTS.md`
-- [ ] Answer the prompts: agent name, role, your name, timezone, language, model
-- [ ] Say **yes** to installing local memory cron (recommended)
+- [ ] `bash install.sh` → answer: your name, how to address you, timezone, language
+- [ ] Inside `claude`, install Superpowers (planning, TDD, debugging, review):
+      `/plugin marketplace add obra/superpowers`, then
+      `/plugin install superpowers@superpowers-marketplace`
 
-The installer creates the agent at `~/agents/<name>/` (or the path you chose) and leaves your global
-rules (step 2) untouched.
+- [ ] Put the `agent-kit` command on PATH (the commands below assume it):
+      `echo 'export PATH="$HOME/.claude/agent-kit/bin:$PATH"' >> ~/.zshrc`, then open a new
+      terminal. Without it, use the full path `"$HOME/.claude/agent-kit/bin/agent-kit"`.
 
-## 4. Fill in your data
+Check: `~/.claude/CLAUDE.md` now has an `agent-kit` block, and `agent-kit list` runs.
 
-- [ ] Start it: `cd <agent> && claude`
-- [ ] Type `/onboard` — it asks one question at a time (profile, goals, style, services) and
-      writes the answers into USER.md, CLAUDE.md, rules.md and TOOLS.md (this is what makes the
-      agent *yours*). Skip anything; re-run `/onboard` later to answer the rest
+## 3. Fill in your profile
 
-> **Each agent is its own project.** Open the specific agent folder (`~/agents/<name>`), NOT the parent
-> `~/agents`. If you open the parent, Claude Code loads no agent identity — it's just a folder of
-> folders. In the desktop app, File → Open the exact agent folder.
+- [ ] Open `claude` in any folder and type `/onboard`. One question at a time: who you are, links,
+      goals, style, services. Skip anything; run `/onboard` again later for the rest.
 
-## 5. Optional — add-ons (the installer now walks you through these)
+The answers go to `~/.claude/agent-kit/core/USER.md`, which loads in every project, and to
+`tools/TOOLS.md`, which the agent reads when it needs a tool.
 
-At the end of `install.sh` you're asked about **OpenViking semantic recall**, the **Brave**
-web-search plugin, and reminded of the **skill keys** below. You can also do any of them later.
+## 4. Give a project its memory
 
-Add only the keys you'll use; each skill works without its key (it just stays inert):
+- [ ] Open the project folder (in the desktop app: the exact project folder, not its parent).
+- [ ] Say "new project" to the agent, or run `agent-kit new .` in a terminal.
+- [ ] If the folder already has your own `CLAUDE.md`: the agent asks before adding its import
+      block; the terminal command refuses and explains, and `agent-kit new . --adopt` adds the
+      block. Your text is kept either way.
+- [ ] Start a new session in that folder: memory loads from the next session on.
+
+Repeat for every project that should remember its work. `agent-kit list` shows them.
+
+## 5. Optional — skill keys
+
+Add only the keys you will use; a skill without its key stays inert and says what it needs.
 
 - [ ] `GROQ_API_KEY` — voice transcription (https://console.groq.com/keys, free)
-- [ ] `BRAVE_SEARCH_API_KEY` — web-search backend for deep-research (https://api.search.brave.com, free tier)
+- [ ] `BRAVE_SEARCH_API_KEY` — web search for deep-research (https://api.search.brave.com)
 - [ ] `GOOGLE_ACCESS_TOKEN` — Google Workspace read (`gcloud auth print-access-token`)
-- [ ] `JINA_API_KEY` — higher rate limit for markdown-new (optional)
+- [ ] `JINA_API_KEY` — higher rate limit for markdown-new
 
-Put keys in your shell profile or a per-project `.envrc` (direnv). **Never commit them.**
+Keep key files in `~/.config/agent-kit/` (the installer creates it, private). **Never commit them.**
 
-## 6. Optional — extra skills
+## 6. Optional — nightly upkeep
 
-- [ ] Brave web-search plugin: `/plugin marketplace add brave/brave-search-skills`
-- [ ] Browse https://skills.sh or use the `skill-finder` skill for more (prefer official + permissive)
+- [ ] `agent-kit cron install` (default 05:15, `--at HH:MM` to change)
+- [ ] Or run `agent-kit maintain` by hand now and then.
+
+On macOS a sleeping Mac skips the run; see [docs/compatibility.md](docs/compatibility.md).
 
 ## 7. Verify it remembers
 
-- [ ] Send the agent a message, end the session
-- [ ] Check `<agent>/.claude/core/hot/recent.md` — your turn is logged
-- [ ] Check `<agent>/.claude/core/hot/handoff.md` — updated on session end
-- [ ] `crontab -l` shows 4 `local-agent-kit` jobs
-
-Done. Your agent has identity, memory, self-learning, and skills — all local.
+- [ ] In a project from step 4, ask something, then end the session.
+- [ ] `<project>/.claude/core/hot/recent.md` has your turn; `hot/handoff.md` is updated.
+- [ ] A new session in that folder knows where the last one stopped.
+- [ ] Correct the agent once ("no, that's wrong..."): it offers to record the lesson in the
+      project's `.claude/core/LEARNINGS.md`.

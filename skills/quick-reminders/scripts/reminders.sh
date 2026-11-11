@@ -2,7 +2,9 @@
 # quick-reminders — local reminder list. No key, no network.
 set -euo pipefail
 
-STORE="${REMINDERS_FILE:-${CLAUDE_PROJECT_DIR:-.}/.claude/core/reminders.md}"
+# Reminders are the operator's, not a project's: they live in the global layer, so the list
+# is the same from any folder and no .claude/core is ever created inside a random project.
+STORE="${REMINDERS_FILE:-$HOME/.claude/agent-kit/core/reminders.md}"
 mkdir -p "$(dirname "$STORE")"
 [ -f "$STORE" ] || printf '# Reminders\n\n' > "$STORE"
 
@@ -17,7 +19,12 @@ case "$cmd" in
     grep -nE '^- \[ \] ' "$STORE" || echo "(no open reminders)"
     ;;
   done)
-    n="${1:-}"; [ -n "$n" ] || { echo "usage: reminders.sh done <line-number>" >&2; exit 1; }
+    n="${1:-}"
+    case "$n" in
+      ''|*[!0-9]*) echo "usage: reminders.sh done <line-number>" >&2; exit 1 ;;
+    esac
+    sed -n "${n}p" "$STORE" | grep -qE '^- \[ \] ' \
+      || { echo "line $n is not an open reminder; see: reminders.sh list" >&2; exit 1; }
     sed -i.bak "${n}s/\[ \]/[x]/" "$STORE" && rm -f "$STORE.bak"
     echo "completed line $n"
     ;;

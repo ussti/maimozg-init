@@ -2,12 +2,14 @@
 """Find and fill the `<!-- onboard: ... -->` slots of an agent workspace.
 
 Usage:
-    onboard_slots.py list [--root DIR]      JSON list of open slots, in asking order
-    onboard_slots.py fill ID [--root DIR]   replace slot ID with the text on stdin
+    onboard_slots.py list [--root DIR | --global]      JSON list of open slots, in asking order
+    onboard_slots.py fill ID [--root DIR | --global]   replace slot ID with the text on stdin
 
-The workspace root is the directory holding `core/USER.md`. Without --root it is
-found by walking up from the current directory (a local agent runs in the folder
-above `.claude/`, a server agent in a plugin folder below the workspace).
+The profile root is the directory holding `core/USER.md`. Without --root it is found by
+walking up from the current directory (a legacy local agent runs in the folder above
+`.claude/`, a server agent in a plugin folder below the workspace); when nothing is found
+there -- the usual case inside a project -- it is the global layer ~/.claude/agent-kit.
+--global skips the walk. The chosen root is printed to stderr as `profile: <root>`.
 
 Exit codes: 0 ok, 2 bad usage / slot not found, 3 answer refused (secret-shaped).
 """
@@ -61,6 +63,28 @@ def find_root(start: Path) -> Path | None:
             if (cand / "core" / "USER.md").is_file():
                 return cand
     return None
+
+
+def global_root() -> Path:
+    """The global layer installed by install.sh."""
+    return Path.home() / ".claude" / "agent-kit"
+
+
+def resolve_root(start: Path, use_global: bool) -> Path | None:
+    """The profile to onboard: a workspace above START, else the global layer.
+
+    Args:
+        start: Directory to start from.
+        use_global: Skip the walk and use the global layer.
+
+    Returns:
+        A directory holding `core/USER.md`, or None.
+    """
+    found = None if use_global else find_root(start)
+    if found is not None:
+        return found
+    home = global_root()
+    return home if (home / "core" / "USER.md").is_file() else None
 
 
 def slug(text: str) -> str:
@@ -124,12 +148,17 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("command", choices=("list", "fill"))
     parser.add_argument("slot_id", nargs="?")
-    parser.add_argument("--root", type=Path)
+    where = parser.add_mutually_exclusive_group()
+    where.add_argument("--root", type=Path)
+    where.add_argument("--global", dest="use_global", action="store_true",
+                       help="the global profile in ~/.claude/agent-kit")
     args = parser.parse_args()
-    root = args.root or find_root(Path.cwd())
+    root = args.root or resolve_root(Path.cwd(), args.use_global)
     if root is None or not (root / "core" / "USER.md").is_file():
-        sys.stderr.write("workspace not found (no core/USER.md); pass --root\n")
+        sys.stderr.write("profile not found (no core/USER.md here or in ~/.claude/agent-kit); "
+                         "run install.sh or pass --root\n")
         return EXIT_USAGE
+    sys.stderr.write(f"profile: {root}\n")
     if args.command == "list":
         sys.stdout.write(json.dumps([asdict(s) for s in open_slots(root)], ensure_ascii=False,
                                     indent=2) + "\n")

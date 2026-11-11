@@ -1,179 +1,201 @@
 #!/usr/bin/env bash
-# Local Agent Kit — installer.
-# Scaffolds ONE local Claude Code agent from the templates: global rules + identity +
-# 4-layer memory + hooks + rotation scripts + skills. No server, no chat bridge, no tokens.
-# Interactive; re-runnable (existing agent folder is backed up, not clobbered).
+# Local Agent Kit — global installer.
+# Installs the shared layer once into ~/.claude: operator profile, global rules, a shared
+# learnings journal, guardrail hooks, memory scripts and skills. Projects are scaffolded
+# separately. Re-runnable: files you edited are kept, kit files you never touched upgrade.
+# No server, no network, no keys.
+#
+# Usage: bash install.sh [--yes] [--name NAME] [--address ADDRESS] [--timezone TZ]
+#                        [--language LANGUAGE]
+# Without --yes and on a terminal it asks for each value; otherwise it uses the defaults.
 set -euo pipefail
 
 KIT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 T="$KIT_DIR/templates"
+KC="$KIT_DIR/scripts/kit-config.py"
+DEST="$HOME/.claude"
+AK="$DEST/agent-kit"
+MANIFEST="$AK/manifest.json"
+MIN_PYTHON="3.8"
 
-ask() { local p="$1" d="$2" v; read -r -p "$p [$d]: " v || true; printf '%s' "${v:-$d}"; }
-yes_no() { local p="$1" d="$2" v; read -r -p "$p [$d]: " v || true; printf '%s' "${v:-$d}"; }
+say() { printf '%s\n' "$*"; }
+die() { printf 'agent-kit: %s\n' "$*" >&2; exit 1; }
 
-echo "== Local Agent Kit installer =="
-AGENT_NAME="$(ask 'Agent name (folder)' 'assistant')"
-AGENT_ROLE="$(ask 'Agent role (short)' 'Personal assistant')"
-ROLE_DESCRIPTION="$(ask 'Role description' 'Personal assistant, strategist and coach.')"
-CHARACTER="$(ask 'Character / tone' 'Direct, concrete, no flattery.')"
-OPERATOR_NAME="$(ask 'Your name' 'Kris')"
-OPERATOR_ADDRESS="$(ask 'How should the agent address you' "$OPERATOR_NAME")"
-TIMEZONE="$(ask 'Timezone' 'UTC')"
-LANGUAGE="$(ask 'Language' 'English')"
-PRIMARY_MODEL="$(ask 'Primary model' 'Claude Opus')"
-BASE_DIR="$(ask 'Where to create the agent' "$HOME/agents")"
-export AGENT_NAME AGENT_ROLE ROLE_DESCRIPTION CHARACTER OPERATOR_NAME OPERATOR_ADDRESS TIMEZONE LANGUAGE PRIMARY_MODEL
+usage() {
+  sed -n '8,10p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
+}
 
-TARGET="$BASE_DIR/$AGENT_NAME"
-CLAUDE_DIR="$TARGET/.claude"
-if [ -e "$TARGET" ]; then
-  BK="$TARGET.bak_$(date +%Y%m%d_%H%M%S)"
-  echo "  '$TARGET' exists → backing up to $BK"
-  mv "$TARGET" "$BK"
+detect_timezone() {
+  local link zone
+  link="$(readlink /etc/localtime 2>/dev/null || true)"
+  case "$link" in
+    *zoneinfo/*) zone="${link##*zoneinfo/}" ;;
+    *) zone="" ;;
+  esac
+  if [ -z "$zone" ] && [ -f /etc/timezone ]; then
+    zone="$(head -n 1 /etc/timezone)"
+  fi
+  printf '%s' "${zone:-UTC}"
+}
+
+ASSUME_YES=0
+NAME="" ADDRESS="" TIMEZONE="" LANGUAGE=""
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --yes|-y) ASSUME_YES=1; shift ;;
+    --name|--address|--timezone|--language)
+      [ $# -ge 2 ] || die "$1 needs a value"
+      case "$1" in
+        --name) NAME="$2" ;;
+        --address) ADDRESS="$2" ;;
+        --timezone) TIMEZONE="$2" ;;
+        --language) LANGUAGE="$2" ;;
+      esac
+      shift 2 ;;
+    -h|--help) usage; exit 0 ;;
+    *) die "unknown option $1 (see --help)" ;;
+  esac
+done
+
+# ---- dependencies
+command -v python3 >/dev/null 2>&1 || die "python3 $MIN_PYTHON+ is required"
+python3 -c 'import sys; sys.exit(0 if sys.version_info >= (3, 8) else 1)' \
+  || die "python3 $MIN_PYTHON+ is required (found $(python3 -V 2>&1))"
+[ -f "$KC" ] || die "kit is incomplete: scripts/kit-config.py missing"
+if ! command -v node >/dev/null 2>&1; then
+  say "note: node not found -- memory recall and the learnings engine stay off until it is installed"
 fi
 
-echo "-- scaffolding $CLAUDE_DIR"
-mkdir -p "$CLAUDE_DIR"/core/warm "$CLAUDE_DIR"/core/hot "$CLAUDE_DIR"/core/learnings \
-         "$CLAUDE_DIR"/tools "$CLAUDE_DIR"/hooks "$CLAUDE_DIR"/scripts "$CLAUDE_DIR"/skills \
-         "$CLAUDE_DIR"/agents "$CLAUDE_DIR"/logs/activity "$CLAUDE_DIR"/backups "$CLAUDE_DIR"/core/archive
-printf '# Subagents\n\nDrop custom subagent definitions here as `<name>.md` (YAML frontmatter: name, description, tools).\nClaude Code discovers them for the Agent tool. Empty by default.\n' > "$CLAUDE_DIR/agents/README.md"
-
-# identity + memory templates (.template suffix stripped)
-cp "$T/CLAUDE.md.template"               "$CLAUDE_DIR/CLAUDE.md"
-cp "$T/settings.json.template"           "$CLAUDE_DIR/settings.json"
-cp "$T/core/USER.md.template"            "$CLAUDE_DIR/core/USER.md"
-cp "$T/core/rules.md.template"           "$CLAUDE_DIR/core/rules.md"
-cp "$T/core/MEMORY.md.template"          "$CLAUDE_DIR/core/MEMORY.md"
-cp "$T/core/LEARNINGS.md.template"       "$CLAUDE_DIR/core/LEARNINGS.md"
-cp "$T/core/warm/decisions.md.template"  "$CLAUDE_DIR/core/warm/decisions.md"
-cp "$T/core/hot/recent.md.template"      "$CLAUDE_DIR/core/hot/recent.md"
-cp "$T/core/hot/handoff.md.template"     "$CLAUDE_DIR/core/hot/handoff.md"
-cp "$T/tools/TOOLS.md.template"          "$CLAUDE_DIR/tools/TOOLS.md"
-: > "$CLAUDE_DIR/core/learnings/episodes.jsonl"
-
-# code: hooks, rotation scripts, skills (self-contained copies)
-cp "$KIT_DIR"/hooks/*.sh "$KIT_DIR"/hooks/*.mjs "$CLAUDE_DIR/hooks/" 2>/dev/null || true
-cp "$KIT_DIR"/scripts/*.sh "$KIT_DIR"/scripts/*.mjs "$CLAUDE_DIR/scripts/" 2>/dev/null || true
-cp -R "$KIT_DIR"/skills/. "$CLAUDE_DIR/skills/"
-chmod +x "$CLAUDE_DIR"/hooks/*.sh "$CLAUDE_DIR"/scripts/*.sh 2>/dev/null || true
-find "$CLAUDE_DIR/skills" -name '*.sh' -exec chmod +x {} + 2>/dev/null || true
-
-# fill placeholders (env-passed, safe escaping; third-party skills left untouched)
-python3 - "$CLAUDE_DIR" <<'PY'
-import os, sys
-KEYS = ['AGENT_NAME','AGENT_ROLE','ROLE_DESCRIPTION','CHARACTER','OPERATOR_NAME',
-        'OPERATOR_ADDRESS','TIMEZONE','LANGUAGE','PRIMARY_MODEL']
-repl = {'{{%s}}' % k: os.environ.get(k, '') for k in KEYS}
-root = sys.argv[1]
-for dp, _, files in os.walk(root):
-    if os.sep + 'skills' + os.sep in dp + os.sep:
-        continue
-    for f in files:
-        if not f.endswith(('.md', '.json')):
-            continue
-        p = os.path.join(dp, f)
-        try:
-            t = open(p, encoding='utf-8').read()
-        except Exception:
-            continue
-        n = t
-        for k, v in repl.items():
-            n = n.replace(k, v)
-        if n != t:
-            open(p, 'w', encoding='utf-8').write(n)
-PY
-
-# global rules (~/.claude/CLAUDE.md) — this installer configures a WORKSPACE agent, not global.
-# Global is written ONCE, only if absent; an existing global is never touched or even prompted for.
-mkdir -p "$HOME/.claude"
-GLOBAL="$HOME/.claude/CLAUDE.md"
-if [ -f "$GLOBAL" ]; then
-  echo "  global rules already exist ($GLOBAL) — left untouched (this sets up the workspace agent only)"
-else
-  cp "$T/global-CLAUDE.md.template" "$GLOBAL"
-  python3 - "$GLOBAL" <<'PY'
-import os, sys
-KEYS = ['OPERATOR_NAME','TIMEZONE','LANGUAGE']
-p = sys.argv[1]; t = open(p, encoding='utf-8').read()
-for k in KEYS: t = t.replace('{{%s}}' % k, os.environ.get(k, ''))
-open(p, 'w', encoding='utf-8').write(t)
-PY
-  echo "  wrote global rules → $GLOBAL (first-time; none existed)"
+# ---- answers
+ask() {
+  local prompt="$1" default="$2" value=""
+  read -r -p "$prompt [$default]: " value || true
+  printf '%s' "${value:-$default}"
+}
+DEFAULT_NAME="${USER:-operator}"
+DEFAULT_TZ="$(detect_timezone)"
+if [ "$ASSUME_YES" -eq 0 ] && [ -t 0 ]; then
+  say "== Local Agent Kit: global layer =="
+  [ -n "$NAME" ] || NAME="$(ask 'Your name' "$DEFAULT_NAME")"
+  [ -n "$ADDRESS" ] || ADDRESS="$(ask 'How should the agent address you' "$NAME")"
+  [ -n "$TIMEZONE" ] || TIMEZONE="$(ask 'Timezone' "$DEFAULT_TZ")"
+  [ -n "$LANGUAGE" ] || LANGUAGE="$(ask 'Language for replies' 'English')"
 fi
+NAME="${NAME:-$DEFAULT_NAME}"
+ADDRESS="${ADDRESS:-$NAME}"
+TIMEZONE="${TIMEZONE:-$DEFAULT_TZ}"
+LANGUAGE="${LANGUAGE:-English}"
+SECRETS_DIR="$HOME/.config/agent-kit"
 
-# per-language rules: added when missing, an existing file is never overwritten
-mkdir -p "$HOME/.claude/rules"
-for f in bash python typescript; do
-  if [ ! -f "$HOME/.claude/rules/$f.md" ]; then
-    cp "$T/global-rules/$f.md" "$HOME/.claude/rules/"
-    echo "  wrote language rules → ~/.claude/rules/$f.md"
+kc() { python3 "$KC" "$@"; }
+
+# ---- preflight: refuse a malformed settings.json or CLAUDE.md before anything is written
+GLOBAL_MD="$DEST/CLAUDE.md"
+kc merge-settings "$DEST/settings.json" "$T/global/settings.json" --manifest "$MANIFEST" \
+  --check >/dev/null || die "fix $DEST/settings.json (see above); nothing was installed"
+kc marker-block "$GLOBAL_MD" "$T/global/claude-block.md" --name agent-kit --check >/dev/null \
+  || die "fix $GLOBAL_MD (see above); nothing was installed"
+
+# ---- stage the payload: only what an installed kit runs
+STAGE="$(mktemp -d "${TMPDIR:-/tmp}/agent-kit.XXXXXX")"
+trap 'rm -rf "$STAGE"' EXIT
+mkdir -p "$STAGE/hooks" "$STAGE/scripts" "$STAGE/core" "$STAGE/tools"
+for src in "$KIT_DIR"/hooks/* "$KIT_DIR"/scripts/*; do
+  [ -f "$src" ] || continue
+  case "$src" in *.test.mjs) continue ;; esac
+  case "$src" in
+    "$KIT_DIR"/hooks/*) cp -p "$src" "$STAGE/hooks/" ;;
+    *) cp -p "$src" "$STAGE/scripts/" ;;
+  esac
+done
+VARS=(--var "OPERATOR_NAME=$NAME" --var "OPERATOR_ADDRESS=$ADDRESS"
+      --var "TIMEZONE=$TIMEZONE" --var "LANGUAGE=$LANGUAGE" --var "SECRETS_DIR=$SECRETS_DIR")
+kc render "$T/core/USER.md.template" "$STAGE/core/USER.md" "${VARS[@]}"
+kc render "$T/global/rules.md.template" "$STAGE/core/rules.md" "${VARS[@]}"
+kc render "$T/global/TOOLS.md.template" "$STAGE/tools/TOOLS.md" "${VARS[@]}"
+# project command and the templates it scaffolds from
+mkdir -p "$STAGE/bin" "$STAGE/templates/project" "$STAGE/templates/core/warm" \
+  "$STAGE/templates/core/hot"
+cp -p "$KIT_DIR/bin/agent-kit" "$STAGE/bin/agent-kit"
+cp -p "$T/project/CLAUDE.md.template" "$T/project/settings.json" \
+  "$T/project/LEARNINGS.md.template" "$STAGE/templates/project/"
+cp -p "$T/core/MEMORY.md.template" "$STAGE/templates/core/"
+cp -p "$T/core/warm/decisions.md.template" "$STAGE/templates/core/warm/"
+cp -p "$T/core/hot/recent.md.template" "$T/core/hot/handoff.md.template" \
+  "$STAGE/templates/core/hot/"
+
+# ---- payload and core: kit-owned files upgrade, edited ones are kept
+say "-- installing into $AK"
+mkdir -p "$AK"
+kc install-tree "$STAGE/hooks" "$AK/hooks" --manifest "$MANIFEST"
+kc install-tree "$STAGE/scripts" "$AK/scripts" --manifest "$MANIFEST"
+kc install-tree "$STAGE/core" "$AK/core" --manifest "$MANIFEST"
+kc install-tree "$STAGE/tools" "$AK/tools" --manifest "$MANIFEST"
+kc install-tree "$STAGE/bin" "$AK/bin" --manifest "$MANIFEST"
+kc install-tree "$STAGE/templates" "$AK/templates" --manifest "$MANIFEST"
+
+# data the agent writes: created once, never replaced
+mkdir -p "$AK/core/learnings"
+[ -e "$AK/core/LEARNINGS.md" ] || cp "$T/core/LEARNINGS.md.template" "$AK/core/LEARNINGS.md"
+[ -e "$AK/core/learnings/episodes.jsonl" ] || : > "$AK/core/learnings/episodes.jsonl"
+( umask 077; mkdir -p "$SECRETS_DIR" )
+
+# Claude Code finds skills one level deep (skills/<name>/SKILL.md), so a bundle such as
+# deep-research/ is flattened: each sub-skill becomes its own skill carrying the bundle's
+# LICENSE and NOTICE.md.
+mkdir -p "$STAGE/skills"
+for dir in "$KIT_DIR"/skills/*/; do
+  [ -d "$dir" ] || continue
+  if [ -f "$dir/SKILL.md" ]; then
+    cp -Rp "$dir" "$STAGE/skills/$(basename "$dir")"
+    continue
+  fi
+  for sub in "$dir"*/; do
+    [ -f "$sub/SKILL.md" ] || continue
+    name="$(basename "$sub")"
+    cp -Rp "$sub" "$STAGE/skills/$name"
+    for extra in LICENSE NOTICE.md; do
+      if [ -f "$dir/$extra" ]; then cp -p "$dir/$extra" "$STAGE/skills/$name/"; fi
+    done
+  done
+done
+
+say "-- skills into $DEST/skills"
+for dir in "$STAGE"/skills/*/; do
+  [ -d "$dir" ] || continue
+  name="$(basename "$dir")"
+  kc install-tree "$dir" "$DEST/skills/$name" --manifest "$MANIFEST" --unit
+done
+
+# language rules: added when missing, an existing file is never touched
+mkdir -p "$DEST/rules"
+for lang in bash python typescript; do
+  if [ ! -e "$DEST/rules/$lang.md" ]; then
+    cp "$T/global-rules/$lang.md" "$DEST/rules/$lang.md"
+    say "  added language rules $DEST/rules/$lang.md"
   fi
 done
 
-# optional local cron
-CRON="$(yes_no 'Install local memory-maintenance cron now? Y/n' 'Y')"
-case "$CRON" in
-  n|N|no) echo "  skipped cron (run cron/install-cron.sh later)";;
-  *) bash "$KIT_DIR/cron/install-cron.sh" "$CLAUDE_DIR" || echo "  cron install skipped/failed — you can run it later";;
-esac
+# ---- activation: imports into the global CLAUDE.md, then hooks into settings
+if [ ! -e "$GLOBAL_MD" ]; then
+  cp "$T/global/CLAUDE.md.template" "$GLOBAL_MD"
+fi
+kc marker-block "$GLOBAL_MD" "$T/global/claude-block.md" --name agent-kit \
+  || die "could not update $GLOBAL_MD (see above); nothing was activated"
+kc merge-settings "$DEST/settings.json" "$T/global/settings.json" --manifest "$MANIFEST" \
+  || die "could not update $DEST/settings.json (see above); hooks not activated"
+# last, so a VERSION file means the install finished
+kc install-file "$KIT_DIR/VERSION" "$AK/VERSION" --manifest "$MANIFEST"
 
-# ---- optional add-ons (so onboarding reaches the finish, not just the checklist) ----
-echo
-echo "-- Optional add-ons (press enter to skip each; all can be added later) --"
-
-OV="$(yes_no 'Enable OpenViking semantic recall? (advanced; needs a local OpenViking server) y/N' 'N')"
-case "$OV" in
-  y|Y|yes)
-    cp "$KIT_DIR/optional/openviking/auto-recall.mjs" "$CLAUDE_DIR/hooks/"
-    cp "$KIT_DIR/optional/openviking/ov-session-sync.sh" "$CLAUDE_DIR/scripts/"
-    chmod +x "$CLAUDE_DIR/scripts/ov-session-sync.sh"
-    python3 - "$CLAUDE_DIR/settings.json" <<'PY'
-import json, sys
-p = sys.argv[1]; d = json.load(open(p))
-ups = d.setdefault("hooks", {}).setdefault("UserPromptSubmit", [])
-if not ups: ups.append({"hooks": []})
-cmd = "node $CLAUDE_PROJECT_DIR/.claude/hooks/auto-recall.mjs"
-existing = [h.get("command") for g in ups for h in g.get("hooks", [])]
-if cmd not in existing:
-    ups[0].setdefault("hooks", []).append({"type": "command", "command": cmd, "timeout": 10})
-json.dump(d, open(p, "w"), indent=2)
-PY
-    echo "  OpenViking module wired (grep + semantic both run). To ACTIVATE it:"
-    echo "    1) run OpenViking locally"
-    echo "    2) set OPENVIKING_URL / OPENVIKING_KEY / OPENVIKING_ACCOUNT (env or $TARGET/.env)"
-    echo "    3) add cron: 30 6 * * * AGENT_WS=\"$CLAUDE_DIR\" \"$CLAUDE_DIR/scripts/ov-session-sync.sh\" >> \"$CLAUDE_DIR/logs/memory-cron.log\" 2>&1"
-    echo "  Until then it no-ops and the default grep recall keeps working."
-    ;;
-  *) echo "  OpenViking: skipped — default grep recall is active (enable later: optional/openviking/README.md)";;
-esac
-
-BRAVE="$(yes_no 'Show the Brave web-search plugin install commands? (optional deep-research backend) y/N' 'N')"
-case "$BRAVE" in
-  y|Y|yes)
-    echo "  In your claude session:"
-    echo "    /plugin marketplace add brave/brave-search-skills"
-    echo "    /plugin install brave-search-skills@brave-search"
-    echo "  then set a free BRAVE_SEARCH_API_KEY (https://api.search.brave.com)."
-    ;;
-esac
-
-cat <<'KEYS'
-
--- Optional skill keys (add only what you'll use; each skill stays inert without its key) --
-  GROQ_API_KEY          voice transcription    https://console.groq.com/keys (free)
-  BRAVE_SEARCH_API_KEY  web-search backend      https://api.search.brave.com (free tier)
-  GOOGLE_ACCESS_TOKEN   Google Workspace read   gcloud auth print-access-token
-  JINA_API_KEY          higher markdown limit   https://jina.ai (optional)
-Put them in your shell profile (~/.zshrc) or a per-project .envrc (direnv). Never commit them.
-KEYS
-
-echo
-echo "== Done. Your agent lives at: $TARGET"
-echo
-echo "Next:"
-echo "  1) Install Superpowers (once):"
-echo "       claude → /plugin marketplace add obra/superpowers → /plugin install superpowers@superpowers-marketplace"
-echo "  2) (optional) Web-search backend for deep-research:"
-echo "       /plugin marketplace add brave/brave-search-skills   (needs a free BRAVE_SEARCH_API_KEY)"
-echo "  3) Start:  cd \"$TARGET\" && claude   then type /onboard — it asks about you and fills the profile"
-echo "  4) Optional skill keys — see CHECKLIST.md."
+say
+say "== Done: agent kit $(cat "$KIT_DIR/VERSION") installed in $AK"
+say "Next:"
+say "  1) Superpowers (once, inside claude):"
+say "       /plugin marketplace add obra/superpowers"
+say "       /plugin install superpowers@superpowers-marketplace"
+say "  2) Open claude in any folder and type /onboard -- it fills your profile (all projects)"
+say "  3) Give a project its memory: say \"new project\" in claude there, or run in the folder:"
+say "       \"\$HOME/.claude/agent-kit/bin/agent-kit\" new ."
+say "  4) Optional: tidy every project's memory nightly (or run maintain by hand):"
+say "       \"\$HOME/.claude/agent-kit/bin/agent-kit\" cron install"
+say "  5) Optional skill keys: see CHECKLIST.md"

@@ -1,8 +1,11 @@
 #!/usr/bin/env node
 // local-recall.mjs -- UserPromptSubmit hook. Local, keyword-based memory recall.
-// Replaces server/embedding recall: greps the cold memory corpus for the prompt's
-// salient words and injects the top matches as context. Pure fs + string ops.
-// No database, no embeddings, no network. Deterministic and transparent.
+// Greps the current project's cold memory for the prompt's salient words and injects
+// the top matches as context. Pure fs + string ops: no database, no network.
+//
+// Scope: only $CLAUDE_PROJECT_DIR/.claude/core -- another project's memory is never
+// read. Files already @imported into context (warm/decisions.md, hot/handoff.md and the
+// global LEARNINGS.md) are skipped. Symlinked files are skipped, and output is bounded.
 //
 // Input:  UserPromptSubmit JSON on stdin ({ prompt, ... }).
 // Output: JSON on stdout with hookSpecificOutput.additionalContext, or nothing on no hit.
@@ -15,6 +18,8 @@ const MAX_HITS = 5;          // top-N blocks injected
 const MAX_BLOCK_CHARS = 600; // truncate long blocks
 const MAX_TERMS = 8;         // salient keywords kept from the prompt
 const MIN_TERM_LEN = 3;
+const MAX_CONTEXT_CHARS = 4000; // hard cap on the injected text
+const MAX_FILE_BYTES = 2 * 1024 * 1024; // larger files are skipped, not read
 
 // Stopwords: common RU + EN words that carry no recall signal.
 const STOP = new Set(`
@@ -47,22 +52,34 @@ function extractTerms(prompt) {
   return terms.slice(0, MAX_TERMS);
 }
 
-// Corpus, newest/most-relevant first. Recency breaks score ties.
-function corpusFiles(claudeDir) {
-  const core = path.join(claudeDir, 'core');
+// Cold corpus of one project, newest/most-relevant first. Recency breaks score ties.
+function corpusFiles(core) {
   const files = [
-    path.join(core, 'hot', 'handoff.md'),
-    path.join(core, 'warm', 'decisions.md'),
+    path.join(core, 'hot', 'recent.md'),
     path.join(core, 'LEARNINGS.md'),
     path.join(core, 'MEMORY.md'),
   ];
   const archive = path.join(core, 'archive');
+  if (!realDir(path.join(core, 'hot'))) files.shift();
+  if (!realDir(archive)) return files;
   try {
     for (const f of fs.readdirSync(archive).filter((n) => n.endsWith('.md')).sort().reverse()) {
       files.push(path.join(archive, f));
     }
   } catch { /* no archive yet */ }
   return files;
+}
+
+// A real directory, not a symlink that would pull another tree's memory into scope.
+function realDir(dir) {
+  try { return fs.lstatSync(dir).isDirectory(); } catch { return false; }
+}
+
+// A regular, reasonably sized file -- never a symlink into someone else's memory.
+function readPlain(file) {
+  const st = fs.lstatSync(file);
+  if (!st.isFile() || st.size > MAX_FILE_BYTES) return null;
+  return fs.readFileSync(file, 'utf8');
 }
 
 // Split a file into blocks on markdown headers; fall back to the whole file.
@@ -103,16 +120,18 @@ function main() {
   const terms = extractTerms(prompt);
   if (!terms.length) return;
 
-  const claudeDir = process.env.CLAUDE_PROJECT_DIR
-    ? path.join(process.env.CLAUDE_PROJECT_DIR, '.claude')
-    : path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
+  const projectDir = process.env.CLAUDE_PROJECT_DIR;
+  if (!projectDir) return;
+  const core = path.join(projectDir, '.claude', 'core');
+  if (!realDir(path.join(projectDir, '.claude')) || !realDir(core)) return;
 
   const hits = [];
   let recency = 0;
-  for (const file of corpusFiles(claudeDir)) {
+  for (const file of corpusFiles(core)) {
     let text;
-    try { text = fs.readFileSync(file, 'utf8'); } catch { continue; }
-    const src = path.basename(file);
+    try { text = readPlain(file); } catch { continue; }
+    if (text === null) continue;
+    const src = path.relative(core, file);
     for (const block of blocks(text)) {
       const score = scoreBlock(block, terms);
       if (score > 0 && meaningful(block)) hits.push({ score, recency, src, block });
@@ -128,12 +147,19 @@ function main() {
     return `[${src}]\n${snippet}`;
   });
 
-  const context =
+  const head =
     `<relevant-memory>\n` +
-    `Possibly-relevant notes from memory (keyword match on: ${terms.join(', ')}). ` +
-    `Treat as context, verify before relying on it.\n\n` +
-    chosen.join('\n\n---\n\n') +
-    `\n</relevant-memory>`;
+    `Possibly-relevant notes from this project's memory (keyword match on: ` +
+    `${terms.join(', ')}). Treat as context, verify before relying on it.\n\n`;
+  const tail = `\n</relevant-memory>`;
+  let text = '';
+  for (const item of chosen) {
+    const next = text ? `${text}\n\n---\n\n${item}` : item;
+    if (head.length + next.length + tail.length > MAX_CONTEXT_CHARS) break;
+    text = next;
+  }
+  if (!text) return;
+  const context = head + text + tail;
 
   process.stdout.write(JSON.stringify({
     hookSpecificOutput: { hookEventName: 'UserPromptSubmit', additionalContext: context },
