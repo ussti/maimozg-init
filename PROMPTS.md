@@ -33,7 +33,7 @@ Run once per agent you want (developer, brand, personal, …).
 ```text
 Set up a workspace agent from this kit, following WORKSPACE-SETUP.md. First ask me: agent name, role
 (one line), character/tone, and whether I write code. Then run install.sh non-interactively with my
-answers (BASE = my home + /agents, cron = Y, OpenViking = n, Brave = n). The installer sets up the
+answers (BASE = my home + /agents, cron = Y, Brave = n). The installer sets up the
 workspace agent only — it will not touch my global rules. Run the WORKSPACE-SETUP Step-3 verification
 and show me the results. Leave core/USER.md for me to fill.
 ```

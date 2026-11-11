@@ -25,8 +25,7 @@ _Read on demand (not `@included`)._
 | COLD | core/MEMORY.md, core/LEARNINGS.md | on-demand Read |
 
 **Recall:** `hooks/local-recall.mjs` greps the cold memory on each prompt and injects the top
-matches. Keyword-based, no server, no network. Optional semantic recall: `optional/openviking/`
-(off by default).
+matches. Keyword-based, no server, no network.
 
 ## Skills installed
 

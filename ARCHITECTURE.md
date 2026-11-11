@@ -59,10 +59,6 @@ transparent — you can always see why something matched. Its limit is that it m
 meaning: a query phrased with different words than the stored note may miss. Mitigations: keep
 canonical tags in `MEMORY.md`, and the agent can always read a file in full.
 
-**Optional semantic recall (OpenViking).** If you want meaning-based recall over a large archive, the
-`optional/openviking/` module wires the agent to a locally running OpenViking instance. It is **off by
-default** and entirely optional — the kit is complete without it.
-
 ---
 
 ## 4. Keeping memory compact (local scheduled jobs)

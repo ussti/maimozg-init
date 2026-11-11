@@ -56,8 +56,7 @@ rules (step 2) untouched.
 
 ## 5. Optional — add-ons (the installer now walks you through these)
 
-At the end of `install.sh` you're asked about **OpenViking semantic recall**, the **Brave**
-web-search plugin, and reminded of the **skill keys** below. You can also do any of them later.
+At the end of `install.sh` you're asked about the **Brave** web-search plugin and reminded of the **skill keys** below. You can also do any of them later.
 
 Add only the keys you'll use; each skill works without its key (it just stays inert):
 

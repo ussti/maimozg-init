@@ -16,7 +16,7 @@ requirements and every gotcha we hit, so an agent is built right the first time.
    at the prompt and would create a folder literally named `~`.
 5. **Skills:** the kit's neutral bundle by default. An agent that mirrors a real one (maimozg/brandmozg)
    gets its *specialized* skills added separately — those never go into the shared template.
-6. **OpenViking / Brave / API keys are optional**, decided per agent. Default: skip (answer N / add later).
+6. **Brave / API keys are optional**, decided per agent. Default: skip (answer N / add later).
 7. **Verify before use** (Step 4). An unverified agent is not done.
 
 ---
@@ -46,13 +46,13 @@ BASE=/Users/ussti/agents      # ABSOLUTE
 
 ## Step 2 — run the installer (non-interactive)
 
-From the kit directory. The answer order is fixed (13 answers, always the same — global is never
-prompted): 10 identity/base answers, then cron (Y), OpenViking (n), Brave (n).
+From the kit directory. The answer order is fixed (12 answers, always the same — global is never
+prompted): 10 identity/base answers, then cron (Y), Brave (n).
 
 ```bash
 printf '%s\n' \
   "$NAME" "$ROLE" "$ROLE_DESC" "$CHARACTER" "$OPERATOR" "$ADDRESS" "$TZ" "$LANG" "$MODEL" "$BASE" \
-  "Y" "n" "n" \
+  "Y" "n" \
   | bash install.sh
 ```
 
@@ -121,7 +121,7 @@ Data: the second-brain library (`~/Documents/maimozg-library`) can back this age
 > Set up a workspace agent from this kit, following `WORKSPACE-SETUP.md` exactly.
 > Agent = **developer** (use the developer preset). Steps:
 > 1. Run install.sh non-interactively with the developer preset values; BASE=`/Users/ussti/agents`;
->    cron = Y; OpenViking = n; Brave = n. (The installer sets up the workspace
+>    cron = Y; Brave = n. (The installer sets up the workspace
 >    agent only; it will not touch my existing global rules.)
 > 2. Run the Step-3 verification and show me the results (hooks, cron count, a recall smoke test).
 > 3. Do NOT invent identity — leave `core/USER.md` for me, and stop before personalization so I review.

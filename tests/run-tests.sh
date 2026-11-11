@@ -121,17 +121,23 @@ HOME="$TH" bash "$KIT/install.sh" --yes --name Tester >/dev/null 2>&1 \
   || bad "rerun lost the onboarded profile"
 rm -rf "$TH"
 
-echo "== 6. No server / EdgeLab traces outside optional/ =="
+echo "== 6. No server / EdgeLab traces =="
 if grep -rniE 'telegram|gateway|systemd|g-?brain|swarm|dashi|qwwiwi|edgelab|:8768|:1933|167\.172' \
      "$KIT" --include='*.md' --include='*.sh' --include='*.mjs' --include='*.json' 2>/dev/null \
-   | grep -vE '/optional/|/tests/run-tests.sh|/ONBOARDING.md|/NOTICE.md|/WORKSPACE-SETUP.md|/PROMPTS.md|/skills/deep-research/|/skills/skill-creator/|no server|without any server|REDACTED' \
+   | grep -vE '/tests/run-tests.sh|/ONBOARDING.md|/NOTICE.md|/WORKSPACE-SETUP.md|/PROMPTS.md|/skills/deep-research/|/skills/skill-creator/|no server|without any server|REDACTED' \
    | grep -q .; then
   bad "server/EdgeLab term leaked (see grep above)"
   grep -rniE 'telegram|gateway|systemd|g-?brain|swarm|dashi|qwwiwi|edgelab|:8768|:1933|167\.172' \
      "$KIT" --include='*.md' --include='*.sh' --include='*.mjs' --include='*.json' 2>/dev/null \
-   | grep -vE '/optional/|/tests/run-tests.sh|/ONBOARDING.md|/NOTICE.md|/WORKSPACE-SETUP.md|/PROMPTS.md|/skills/deep-research/|/skills/skill-creator/|no server|without any server|REDACTED' | head
+   | grep -vE '/tests/run-tests.sh|/ONBOARDING.md|/NOTICE.md|/WORKSPACE-SETUP.md|/PROMPTS.md|/skills/deep-research/|/skills/skill-creator/|no server|without any server|REDACTED' | head
 else
   ok "clean"
+fi
+
+if grep -rliI 'openviking' "$KIT" --exclude-dir=.git --exclude=run-tests.sh | grep -q .; then
+  bad "OpenViking is still referenced"
+else
+  ok "no OpenViking references"
 fi
 
 echo "== 7. Python unit + install tests =="

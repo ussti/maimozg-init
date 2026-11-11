@@ -26,7 +26,7 @@ page is for **you** — how it fits together, what to tell people, and how to ke
 
 1. Install Claude Code + Superpowers (once).
 2. `git clone <repo> && cd local-agent-kit && bash install.sh` → answer prompts. The installer ends
-   with an **optional add-ons** step (OpenViking semantic recall, Brave web-search, skill keys) so the
+   with an **optional add-ons** step (Brave web-search, skill keys) so the
    user reaches a complete setup in one pass — nothing important is left only in the checklist.
 3. Run `cd <agent> && claude` and type `/onboard`: one question at a time, the answers land in
    `core/USER.md`, the style lines of `CLAUDE.md` / `rules.md` and `tools/TOOLS.md`.
@@ -38,8 +38,7 @@ page is for **you** — how it fits together, what to tell people, and how to ke
 Tell people this up front so expectations are right:
 
 1. **Recall is keyword-based (grep), not semantic.** The always-loaded memory (identity/warm/hot) is
-   unaffected; only the cold-archive lookup is lexical. For a solo local agent this is enough. Users
-   who want semantic recall can enable the optional OpenViking module (`optional/openviking/`).
+   unaffected; only the cold-archive lookup is lexical. For a solo local agent this is enough.
 2. **CLI, not a chat bridge.** They talk to the agent via `claude`, not Telegram.
 
 ## Support FAQ

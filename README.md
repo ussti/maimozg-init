@@ -20,8 +20,7 @@ that remembers, improves, and works from the command line.
 - **A curated skill set** — voice transcription, web research, Google Workspace, markdown, and more.
 - **Automatic memory upkeep** — local scheduled jobs keep memory compact so your context stays lean.
 
-Everything runs locally. Optional semantic recall (OpenViking) can be switched on later if you want
-it, but the kit works fully without it.
+Everything runs locally: no server, no external memory service.
 
 ---
 
