@@ -20,8 +20,10 @@ The desktop app works too: its Code tab runs the same Claude Code locally and re
 ## 2. Install the kit (once)
 
 - [ ] `git clone <this-repo> local-agent-kit && cd local-agent-kit`
-- [ ] `bash install.sh` → answer: your name, how to address you, timezone, language
-- [ ] Inside `claude`, install Superpowers (planning, TDD, debugging, review):
+- [ ] `bash install.sh` → answer: your name, how to address you, timezone, language, and the
+      daily memory-upkeep time (default 13:00; pick a time the computer is on)
+- [ ] The installer adds Superpowers (planning, TDD, debugging, review) through `claude`. If its
+      summary says «not installed», run inside `claude`:
       `/plugin marketplace add obra/superpowers`, then
       `/plugin install superpowers@superpowers-marketplace`
 
@@ -61,9 +63,10 @@ Add only the keys you will use; a skill without its key stays inert and says wha
 
 Keep key files in `~/.config/agent-kit/` (the installer creates it, private). **Never commit them.**
 
-## 6. Optional — nightly upkeep
+## 6. Daily upkeep
 
-- [ ] `agent-kit cron install` (default 05:15, `--at HH:MM` to change)
+- [ ] Scheduled by the installer if you gave a time. To change or add it later:
+      `agent-kit cron install --at HH:MM` (default 13:00); `agent-kit cron remove` turns it off
 - [ ] Or run `agent-kit maintain` by hand now and then.
 
 On macOS a sleeping Mac skips the run; see [docs/compatibility.md](docs/compatibility.md).

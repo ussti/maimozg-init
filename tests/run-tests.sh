@@ -51,7 +51,7 @@ rm -rf "$RT"
 
 echo "== 5. Global install produces a valid layer =="
 TH="$(mktemp -d)"
-HOME="$TH" bash "$KIT/install.sh" --yes --name Tester >/dev/null 2>&1 \
+HOME="$TH" bash "$KIT/install.sh" --yes --name Tester --no-superpowers >/dev/null 2>&1 \
   && ok "installer exits 0" || bad "installer failed"
 G="$TH/.claude"
 A="$G/agent-kit"
@@ -123,7 +123,7 @@ RC=0; HOME="$TH" bash "$RS" done 1 >/dev/null 2>&1 || RC=$?
 RC2=0; HOME="$TH" bash "$RS" done '1;d' >/dev/null 2>&1 || RC2=$?
 [ "$RC" = "1" ] && [ "$RC2" = "1" ] && grep -q '^# Reminders' "$A/core/reminders.md" \
   && ok "reminders done refuses a non-reminder line" || bad "reminders done rc=$RC/$RC2"
-HOME="$TH" bash "$KIT/install.sh" --yes --name Tester >/dev/null 2>&1 \
+HOME="$TH" bash "$KIT/install.sh" --yes --name Tester --no-superpowers >/dev/null 2>&1 \
   && grep -q 'Test profile line' "$A/core/USER.md" && ok "rerun keeps the onboarded profile" \
   || bad "rerun lost the onboarded profile"
 rm -rf "$TH"

@@ -11,7 +11,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
-from typing import Dict, List
+from typing import Dict, List, Optional
 
 KIT = Path(__file__).resolve().parents[2]
 INSTALL = KIT / "install.sh"
@@ -41,8 +41,16 @@ class InstallCase(unittest.TestCase):
     def tearDown(self) -> None:
         shutil.rmtree(self.home, ignore_errors=True)
 
-    def install(self, *args: str, ok: bool = True) -> subprocess.CompletedProcess:
-        env = dict(os.environ, HOME=str(self.home), TMPDIR=str(self.home))
+    def env(self, **extra: str) -> Dict[str, str]:
+        """Test env: no real claude binary is ever reached."""
+        base = dict(os.environ, HOME=str(self.home), TMPDIR=str(self.home),
+                    AGENT_KIT_CLAUDE=str(self.home / "no-claude"))
+        base.update(extra)
+        return base
+
+    def install(self, *args: str, ok: bool = True,
+                env: Optional[Dict[str, str]] = None) -> subprocess.CompletedProcess:
+        env = env or self.env()
         result = subprocess.run(
             ["bash", str(INSTALL), "--yes", "--name", "Анна", "--timezone", "Asia/Makassar",
              "--language", "Russian", *args],
@@ -142,7 +150,7 @@ class FreshInstallTests(InstallCase):
         self.assertEqual(len(json.loads(listed.stdout)), 5)
 
     def test_non_tty_without_yes_uses_defaults(self) -> None:
-        env = dict(os.environ, HOME=str(self.home), TMPDIR=str(self.home), USER="tester")
+        env = self.env(USER="tester")
         result = subprocess.run(["bash", str(INSTALL)], capture_output=True, text=True,
                                 env=env, stdin=subprocess.DEVNULL, check=False)
         self.assertEqual(result.returncode, 0, result.stderr)
@@ -228,6 +236,98 @@ class RerunTests(InstallCase):
         (self.ak / "VERSION").write_text("mine\n")
         self.install()
         self.assertEqual((self.ak / "VERSION").read_text(), "mine\n")
+
+
+FAKE_CLAUDE = """#!/bin/sh
+# Test double: logs every call; FAKE_CLAUDE_LIST is the plugin list output.
+echo "$*" >> "$FAKE_CLAUDE_LOG"
+case "$1 $2" in
+  "plugin list") printf '%s\\n' "${FAKE_CLAUDE_LIST:-}" ;;
+  "plugin install") [ -z "${FAKE_CLAUDE_FAIL:-}" ] || exit 1 ;;
+esac
+exit 0
+"""
+
+FAKE_CRONTAB = """#!/bin/sh
+case "$1" in
+  -l) if [ -f "$FAKE_CRONTAB_FILE" ]; then cat "$FAKE_CRONTAB_FILE";
+      else echo "no crontab for tester" >&2; exit 1; fi ;;
+  -) cat > "$FAKE_CRONTAB_FILE" ;;
+esac
+"""
+
+
+class AfterLayerTests(InstallCase):
+    """Superpowers and the upkeep schedule: best effort, never fail the install."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.bin = self.home / "fakebin"
+        self.bin.mkdir()
+        for name, body in (("claude", FAKE_CLAUDE), ("crontab", FAKE_CRONTAB)):
+            (self.bin / name).write_text(body, encoding="utf-8")
+            (self.bin / name).chmod(0o755)
+        self.log = self.home / "claude.log"
+        self.cron = self.home / "crontab.txt"
+
+    def fake_env(self, **extra: str) -> Dict[str, str]:
+        return self.env(AGENT_KIT_CLAUDE=str(self.bin / "claude"), FAKE_CLAUDE_LOG=str(self.log),
+                        FAKE_CRONTAB_FILE=str(self.cron),
+                        PATH=f"{self.bin}{os.pathsep}{os.environ['PATH']}", **extra)
+
+    def calls(self) -> List[str]:
+        return self.log.read_text().splitlines() if self.log.exists() else []
+
+    def test_superpowers_installed(self) -> None:
+        result = self.install(env=self.fake_env())
+        self.assertIn("plugin install superpowers@superpowers-marketplace", self.calls())
+        self.assertIn("Superpowers: installed", result.stdout)
+
+    def test_superpowers_already_present(self) -> None:
+        result = self.install(env=self.fake_env(FAKE_CLAUDE_LIST="superpowers@claude-plugins-official"))
+        self.assertFalse([c for c in self.calls() if c.startswith("plugin install")])
+        self.assertIn("Superpowers: already installed", result.stdout)
+
+    def test_superpowers_failure_only_warns(self) -> None:
+        result = self.install(env=self.fake_env(FAKE_CLAUDE_FAIL="1"))
+        self.assertIn("not installed", result.stdout)
+        self.assertIn("/plugin install superpowers@superpowers-marketplace", result.stdout)
+        self.assertTrue((self.ak / "VERSION").exists())
+
+    def test_no_claude_gives_hint(self) -> None:
+        result = self.install()
+        self.assertIn("claude not found", result.stdout)
+        self.assertIn("/plugin marketplace add obra/superpowers", result.stdout)
+
+    def test_no_superpowers_flag(self) -> None:
+        self.install("--no-superpowers", env=self.fake_env())
+        self.assertEqual(self.calls(), [])
+
+    def test_upkeep_scheduled_at_given_time(self) -> None:
+        result = self.install("--upkeep-at", "13:30", env=self.fake_env())
+        self.assertIn("30 13 * * *", self.cron.read_text())
+        self.assertIn("Memory upkeep: daily at 13:30", result.stdout)
+
+    def test_yes_without_time_schedules_nothing(self) -> None:
+        result = self.install(env=self.fake_env())
+        self.assertFalse(self.cron.exists())
+        self.assertIn("Memory upkeep: off", result.stdout)
+        self.assertIn("cron install --at 13:00", result.stdout)
+
+    def test_bad_time_refused_before_writing(self) -> None:
+        result = self.install("--upkeep-at", "25:00", ok=False, env=self.fake_env())
+        self.assertNotEqual(result.returncode, 0)
+        self.assertFalse(self.ak.exists())
+
+    def test_time_and_no_upkeep_conflict(self) -> None:
+        result = self.install("--upkeep-at", "13:00", "--no-upkeep", ok=False)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertFalse(self.ak.exists())
+
+    def test_next_hints_drop_new_project(self) -> None:
+        result = self.install()
+        self.assertNotIn("agent-kit new", result.stdout)
+        self.assertIn("/onboard", result.stdout)
 
 
 if __name__ == "__main__":

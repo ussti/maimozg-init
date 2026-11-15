@@ -24,6 +24,7 @@ Some tools are living plugins; install from source so you get updates:
 
 ```text
 # superpowers (obra/superpowers, MIT) — TDD, debugging, planning, review, brainstorming
+# install.sh adds it; these are the manual commands if it could not
 /plugin marketplace add obra/superpowers
 /plugin install superpowers@superpowers-marketplace
 
