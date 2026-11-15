@@ -53,8 +53,10 @@ to add the kit block next to your text. The next session opened in that folder h
 To type plain `agent-kit`, add `$HOME/.claude/agent-kit/bin` to your PATH (see
 [CHECKLIST.md](CHECKLIST.md)); otherwise use the full path as above.
 
-**5. Optional upkeep.** `agent-kit maintain` tidies the memory of every registered project;
-`agent-kit cron install` runs it nightly.
+**5. Upkeep.** `agent-kit maintain` tidies the memory of every registered project in seconds,
+with no model calls. The installer asks what time to run it daily (default 13:00): pick a time the
+computer is usually on, because a sleeping computer skips the run. Change it later with
+`agent-kit cron install --at HH:MM`.
 
 ---
 

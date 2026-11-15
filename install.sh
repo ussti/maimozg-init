@@ -6,8 +6,9 @@
 # No server, no network, no keys.
 #
 # Usage: bash install.sh [--yes] [--name NAME] [--address ADDRESS] [--timezone TZ]
-#                        [--language LANGUAGE]
-# Without --yes and on a terminal it asks for each value; otherwise it uses the defaults.
+#   [--language LANGUAGE] [--upkeep-at HH:MM | --no-upkeep] [--no-superpowers]
+# Without --yes and on a terminal it asks for each value; otherwise it uses the defaults
+# (with --yes the daily memory upkeep is scheduled only when --upkeep-at is given).
 set -euo pipefail
 
 KIT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -22,7 +23,7 @@ say() { printf '%s\n' "$*"; }
 die() { printf 'agent-kit: %s\n' "$*" >&2; exit 1; }
 
 usage() {
-  sed -n '8,10p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
+  sed -n '8,11p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
 }
 
 detect_timezone() {
@@ -38,24 +39,39 @@ detect_timezone() {
   printf '%s' "${zone:-UTC}"
 }
 
+# Daily memory upkeep runs while the computer is on: cron skips runs during sleep.
+DEFAULT_UPKEEP_AT="13:00"
+SUPERPOWERS_MARKETPLACE="obra/superpowers"
+SUPERPOWERS_PLUGIN="superpowers@superpowers-marketplace"
+
 ASSUME_YES=0
 NAME="" ADDRESS="" TIMEZONE="" LANGUAGE=""
+UPKEEP_AT="" NO_UPKEEP=0 NO_SUPERPOWERS=0
 while [ $# -gt 0 ]; do
   case "$1" in
     --yes|-y) ASSUME_YES=1; shift ;;
-    --name|--address|--timezone|--language)
+    --name|--address|--timezone|--language|--upkeep-at)
       [ $# -ge 2 ] || die "$1 needs a value"
       case "$1" in
         --name) NAME="$2" ;;
         --address) ADDRESS="$2" ;;
         --timezone) TIMEZONE="$2" ;;
         --language) LANGUAGE="$2" ;;
+        --upkeep-at) UPKEEP_AT="$2" ;;
       esac
       shift 2 ;;
+    --no-upkeep) NO_UPKEEP=1; shift ;;
+    --no-superpowers) NO_SUPERPOWERS=1; shift ;;
     -h|--help) usage; exit 0 ;;
     *) die "unknown option $1 (see --help)" ;;
   esac
 done
+
+valid_time() {
+  printf '%s' "$1" | grep -Eq '^([01]?[0-9]|2[0-3]):[0-5][0-9]$'
+}
+[ -z "$UPKEEP_AT" ] || [ "$NO_UPKEEP" -eq 0 ] || die "--upkeep-at and --no-upkeep exclude each other"
+[ -z "$UPKEEP_AT" ] || valid_time "$UPKEEP_AT" || die "--upkeep-at $UPKEEP_AT is not HH:MM"
 
 # ---- dependencies
 command -v python3 >/dev/null 2>&1 || die "python3 $MIN_PYTHON+ is required"
@@ -80,6 +96,16 @@ if [ "$ASSUME_YES" -eq 0 ] && [ -t 0 ]; then
   [ -n "$ADDRESS" ] || ADDRESS="$(ask 'How should the agent address you' "$NAME")"
   [ -n "$TIMEZONE" ] || TIMEZONE="$(ask 'Timezone' "$DEFAULT_TZ")"
   [ -n "$LANGUAGE" ] || LANGUAGE="$(ask 'Language for replies' 'English')"
+  if [ -z "$UPKEEP_AT" ] && [ "$NO_UPKEEP" -eq 0 ]; then
+    say "Memory upkeep tidies every project's memory once a day; it takes seconds."
+    say "Pick a time when this computer is usually on: a sleeping computer skips the run."
+    while :; do
+      UPKEEP_AT="$(ask "Daily upkeep time, HH:MM (or 'no')" "$DEFAULT_UPKEEP_AT")"
+      case "$UPKEEP_AT" in no|No|NO|n|N) UPKEEP_AT=""; NO_UPKEEP=1; break ;; esac
+      valid_time "$UPKEEP_AT" && break
+      say "  not a time: use HH:MM, for example 13:00"
+    done
+  fi
 fi
 NAME="${NAME:-$DEFAULT_NAME}"
 ADDRESS="${ADDRESS:-$NAME}"
@@ -187,15 +213,51 @@ kc merge-settings "$DEST/settings.json" "$T/global/settings.json" --manifest "$M
 # last, so a VERSION file means the install finished
 kc install-file "$KIT_DIR/VERSION" "$AK/VERSION" --manifest "$MANIFEST"
 
+# ---- after the layer: Superpowers and the upkeep schedule; a failure here only warns
+CLAUDE_BIN="${AGENT_KIT_CLAUDE:-claude}"
+SP_STATUS="skipped (--no-superpowers)"
+if [ "$NO_SUPERPOWERS" -eq 0 ]; then
+  if ! command -v "$CLAUDE_BIN" >/dev/null 2>&1; then
+    SP_STATUS="not installed: claude not found"
+  elif "$CLAUDE_BIN" plugin list 2>/dev/null | grep -q 'superpowers@'; then
+    SP_STATUS="already installed"
+  else
+    say "-- installing Superpowers (planning, TDD, debugging, review)"
+    if ! "$CLAUDE_BIN" plugin marketplace list 2>/dev/null | grep -q 'superpowers-marketplace'; then
+      "$CLAUDE_BIN" plugin marketplace add "$SUPERPOWERS_MARKETPLACE" >/dev/null 2>&1 || true
+    fi
+    if "$CLAUDE_BIN" plugin install "$SUPERPOWERS_PLUGIN" >/dev/null 2>&1; then
+      SP_STATUS="installed"
+    else
+      SP_STATUS="not installed: claude plugin install failed"
+    fi
+  fi
+fi
+
+UPKEEP_STATUS="off"
+if [ -n "$UPKEEP_AT" ]; then
+  if "$AK/bin/agent-kit" cron install --at "$UPKEEP_AT" >/dev/null 2>&1; then
+    UPKEEP_STATUS="daily at $UPKEEP_AT"
+  else
+    UPKEEP_STATUS="not scheduled: agent-kit cron install --at $UPKEEP_AT failed"
+  fi
+fi
+
 say
 say "== Done: agent kit $(cat "$KIT_DIR/VERSION") installed in $AK"
+say "   Superpowers: $SP_STATUS"
+say "   Memory upkeep: $UPKEEP_STATUS"
+case "$SP_STATUS" in
+  "not installed"*)
+    say "   To add Superpowers by hand, inside claude:"
+    say "       /plugin marketplace add $SUPERPOWERS_MARKETPLACE"
+    say "       /plugin install $SUPERPOWERS_PLUGIN" ;;
+esac
+case "$UPKEEP_STATUS" in
+  off|"not scheduled"*)
+    say "   To schedule upkeep later (pick a time the computer is on):"
+    say "       \"\$HOME/.claude/agent-kit/bin/agent-kit\" cron install --at $DEFAULT_UPKEEP_AT" ;;
+esac
 say "Next:"
-say "  1) Superpowers (once, inside claude):"
-say "       /plugin marketplace add obra/superpowers"
-say "       /plugin install superpowers@superpowers-marketplace"
-say "  2) Open claude in any folder and type /onboard -- it fills your profile (all projects)"
-say "  3) Give a project its memory: say \"new project\" in claude there, or run in the folder:"
-say "       \"\$HOME/.claude/agent-kit/bin/agent-kit\" new ."
-say "  4) Optional: tidy every project's memory nightly (or run maintain by hand):"
-say "       \"\$HOME/.claude/agent-kit/bin/agent-kit\" cron install"
-say "  5) Optional skill keys: see CHECKLIST.md"
+say "  1) Open claude in any folder and type /onboard -- it fills your profile (all projects)"
+say "  2) Open claude in a project folder: its memory starts by itself in the first session"

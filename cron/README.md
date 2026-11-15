@@ -1,7 +1,7 @@
 # Local memory maintenance (cron)
 
 > **Legacy.** This folder is the per-agent cron setup, kept because `tg-agent-init` syncs it.
-> The local kit uses `agent-kit cron install` instead (one nightly `agent-kit maintain` line);
+> The local kit uses `agent-kit cron install` instead (one daily `agent-kit maintain` line, time asked at install);
 > see [docs/compatibility.md](../docs/compatibility.md).
 
 Four small jobs keep your agent's memory compact. They run on **your machine's own scheduler** —

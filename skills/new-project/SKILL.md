@@ -38,4 +38,4 @@ create `.claude/core`, CLAUDE.md blocks, hooks or registry entries by hand.
   the global journal gets a lesson only by promotion the operator agrees to.
 - Local memory and logs are gitignored by the command; nothing private is committed.
 - `agent-kit maintain` tidies every registered project's memory; `agent-kit cron install`
-  schedules it nightly. Mention it only if the operator asks about upkeep.
+  schedules it daily. Mention it only if the operator asks about upkeep.

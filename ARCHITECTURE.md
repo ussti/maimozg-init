@@ -118,7 +118,8 @@ registered project:
 | `memory-rotate.sh` | archives cold memory past a threshold, keeping the `MEMORY.md` index |
 
 Projects are registered in `~/.claude/agent-kit/projects.json` by `agent-kit new`; `agent-kit list`
-shows them. `agent-kit cron install` adds one tagged crontab line that runs `maintain` nightly. Skip
+shows them. `agent-kit cron install` adds one tagged crontab line that runs `maintain` daily (the installer asks for the time,
+default 13:00). Skip
 it and memory still works, it just grows.
 
 ---

@@ -33,12 +33,12 @@ A worktree is a separate checkout, and the gitignored parts of project memory do
 Keep memory work in the main checkout. To give a long-lived worktree its own memory, run
 `agent-kit new .` inside it; it is then a separate project.
 
-## Nightly upkeep on macOS
+## Daily upkeep on macOS
 
 `agent-kit cron install` adds one crontab line. On macOS:
 
-- **Sleep skips runs.** cron does not catch up after the Mac wakes. Run `agent-kit maintain` by hand
-  if the Mac is usually asleep at the scheduled time, or pick a time it is awake (`--at HH:MM`).
+- **Sleep skips runs.** cron does not catch up after the Mac wakes, so the default is 13:00, a
+  working hour. Pick a time the Mac is usually on (`--at HH:MM`), or run `agent-kit maintain` by hand.
 - **Protected folders.** Projects in `Documents`, `Desktop` or `Downloads` need Full Disk Access for
   `/usr/sbin/cron` (System Settings → Privacy & Security). Without it the job fails silently for those
   projects.
