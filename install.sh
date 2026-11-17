@@ -261,3 +261,4 @@ esac
 say "Next:"
 say "  1) Open claude in any folder and type /onboard -- it fills your profile (all projects)"
 say "  2) Open claude in a project folder: its memory starts by itself in the first session"
+say "  3) Optional skill keys: see CHECKLIST.md"

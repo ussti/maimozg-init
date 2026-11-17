@@ -9,7 +9,11 @@ set -euo pipefail
 
 HOOK_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 HELPER="$HOOK_DIR/../scripts/memory-files.py"
-HOT_DIR="${CLAUDE_PROJECT_DIR:-$PWD}/.claude/core/hot"
+PROJECT="${CLAUDE_PROJECT_DIR:-$PWD}"
+# Only a folder with project memory; never the home folder, whose .claude is the global layer.
+[ -d "$PROJECT/.claude/core" ] || exit 0
+[ "$(cd "$PROJECT" 2>/dev/null && pwd -P)" != "$(cd "$HOME" && pwd -P)" ] || exit 0
+HOT_DIR="$PROJECT/.claude/core/hot"
 
 [ -d "$HOT_DIR" ] || exit 0
 [ -f "$HELPER" ] || exit 0

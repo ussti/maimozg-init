@@ -31,12 +31,20 @@ Your own text in `~/.claude/CLAUDE.md` stays outside the block; re-running `inst
 the block. Language conventions go to `~/.claude/rules/{bash,python,typescript}.md`, only where you
 have none.
 
-A project gets its layer only from `agent-kit new`. It creates `.claude/core/` and adds a second
-marked block (`agent-kit-project`) to the project's `CLAUDE.md` that imports the project's decisions
-and handoff. Any folder without `.claude/core/` stays untouched: no hook writes there.
+Every folder gets project memory automatically. The global SessionStart hook
+`hooks/project-memory.sh` runs `project-scaffold.py auto`: on the first session in a folder it creates
+`.claude/core/` plus a `.claude/.gitignore` that ignores itself and all memory (zero git footprint),
+registers the folder, and on every session prints the project's decisions and handoff into context
+(capped under the 10,000-char hook limit, newest tails kept). It never touches the folder's
+`CLAUDE.md` or root `.gitignore`. Skipped: `/`, the home folder and its ancestors, `~/.claude` and
+everything under it, a symlinked `.claude` or `core`, and machines without the global layer.
+
+`agent-kit new` stays the explicit path: it also adds a marked block (`agent-kit-project`) to the
+project's `CLAUDE.md` that imports decisions and handoff, writes `.claude/settings.local.json` and
+the root `.gitignore` entries. For such projects the SessionStart hook does not inject a second copy.
 
 **What counts as a kit project:** `.claude` and `.claude/core` are both real directories (not
-symlinks). Only `agent-kit new` creates `.claude/core`; no skill or hook does.
+symlinks). Memory hooks write only there, and never into the home folder.
 
 ---
 

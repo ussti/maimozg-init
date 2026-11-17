@@ -18,3 +18,11 @@ Not ported: the `/check` self-check step (54cd0f2) — it depends on `kit/bin/ag
 which checks the server runtime. The local kit has no `/check`.
 Local adaptations: USER.md `Channels` default is Claude Code (terminal or desktop app); the keys
 folder in TOOLS.md is `~/.config/agent-kit/<agent>` and is created by the installer.
+
+## Automatic project memory (2026-11-11)
+
+The next sync brings `hooks/project-memory.sh` (SessionStart) and a `$HOME` guard in
+`write-handoff.sh`, `log-commands.sh`, `precompact-backup.sh` and `local-recall.mjs`.
+`tg-agent-init` runs its agent in one fixed workspace with its own settings, so do not register
+`project-memory.sh` there: the agent workspace already has its memory. The guards are harmless
+either way. `scripts/project-scaffold.py` gains the `auto` subcommand; `new` is unchanged.
