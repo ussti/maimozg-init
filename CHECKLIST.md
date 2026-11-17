@@ -1,5 +1,7 @@
 # Checklist — from a clean Mac to a working setup
 
+No terminal? Step-by-step guide in Russian for the desktop app: [docs/install-desktop-ru.md](docs/install-desktop-ru.md).
+
 Steps 1–4 are the whole setup, about 15 minutes. Steps 5–7 are optional.
 
 ## 1. Prepare the Mac (once)
@@ -44,11 +46,10 @@ The answers go to `~/.claude/agent-kit/core/USER.md`, which loads in every proje
 ## 4. Give a project its memory
 
 - [ ] Open the project folder (in the desktop app: the exact project folder, not its parent).
-- [ ] Say "new project" to the agent, or run `agent-kit new .` in a terminal.
-- [ ] If the folder already has your own `CLAUDE.md`: the agent asks before adding its import
-      block; the terminal command refuses and explains, and `agent-kit new . --adopt` adds the
-      block. Your text is kept either way.
-- [ ] Start a new session in that folder: memory loads from the next session on.
+      Memory turns on by itself in the first session there; nothing to run.
+- [ ] Optional: `agent-kit new .` (or say "new project") also adds an import block to the
+      folder's `CLAUDE.md` and names the project. If the folder already has your own `CLAUDE.md`,
+      `agent-kit new . --adopt` adds the block and keeps your text.
 
 Repeat for every project that should remember its work. `agent-kit list` shows them.
 

@@ -15,7 +15,8 @@ for f in global/CLAUDE.md.template global/claude-block.md global/rules.md.templa
          core/USER.md.template core/rules.md.template \
          core/MEMORY.md.template core/LEARNINGS.md.template core/warm/decisions.md.template \
          core/hot/recent.md.template core/hot/handoff.md.template tools/TOOLS.md.template \
-         project/CLAUDE.md.template project/settings.json project/LEARNINGS.md.template; do
+         project/CLAUDE.md.template project/settings.json project/LEARNINGS.md.template \
+         projects/CLAUDE.md.template; do
   [ -f "$KIT/templates/$f" ] && ok "$f" || bad "missing template $f"
 done
 
@@ -65,6 +66,21 @@ grep -q 'agent-kit/hooks/block-dangerous.sh' "$G/settings.json" \
 grep -q '@~/.claude/agent-kit/core/rules.md' "$G/CLAUDE.md" \
   && ok "global CLAUDE.md imports the kit" || bad "global CLAUDE.md lacks imports"
 [ -f "$A/hooks/local-recall.mjs" ] && ok "recall hook installed" || bad "recall hook missing"
+for h in project-memory.sh write-handoff.sh log-commands.sh precompact-backup.sh local-recall.mjs; do
+  grep -q "agent-kit/hooks/$h" "$G/settings.json" \
+    && ok "global settings register $h" || bad "global settings lack $h"
+done
+[ -x "$A/hooks/project-memory.sh" ] && ok "project memory hook executable" \
+  || bad "project memory hook not executable"
+# The recall command must match the project template byte for byte, so old `new` projects dedupe.
+python3 - "$KIT/templates/project/settings.json" "$G/settings.json" <<'EOF' \
+  && ok "project and global hook commands identical" || bad "project/global hook commands differ"
+import json, sys
+def cmds(path):
+    d = json.load(open(path))
+    return {h["command"] for ev in d.get("hooks", {}).values() for m in ev for h in m["hooks"]}
+sys.exit(0 if cmds(sys.argv[1]) <= cmds(sys.argv[2]) else 1)
+EOF
 [ -x "$A/scripts/rotate-warm.sh" ] && ok "rotation script executable" || bad "rotation script not executable"
 [ -f "$A/scripts/memory-files.py" ] && ok "memory helper installed" || bad "memory helper missing"
 [ ! -e "$A/scripts/tests" ] && ok "tests not installed" || bad "tests leaked into the payload"

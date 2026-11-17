@@ -16,7 +16,7 @@ page is for **you**: how it fits together, what to tell people, how to keep it c
 | Piece | Where | What it does |
 |-------|-------|--------------|
 | Global layer | `~/.claude/agent-kit/` + a block in `~/.claude/CLAUDE.md` | profile, rules and promoted lessons in every session |
-| Project memory | `<project>/.claude/core/` | decisions, handoff, archive, lessons of one project |
+| Project memory | `<project>/.claude/core/` | created on first session; decisions, handoff, archive, lessons |
 | `agent-kit` | `~/.claude/agent-kit/bin/agent-kit` | `new`, `list`, `maintain`, `cron` |
 | Recall | `hooks/local-recall.mjs` | greps the current project's cold memory per prompt |
 | Lessons | `hooks/correction-detector.sh` | a correction becomes a project lesson; global only by promotion |
@@ -31,8 +31,8 @@ Details: [ARCHITECTURE.md](ARCHITECTURE.md).
 2. `git clone <repo> && cd local-agent-kit && bash install.sh` → four questions. The existing
    `~/.claude/CLAUDE.md` and `settings.json` are kept.
 3. `/onboard` in any folder: one question at a time, answers go to the global profile.
-4. In each project that should remember: say "new project" or run `agent-kit new .`
-   (`agent-kit` lives in `~/.claude/agent-kit/bin`; CHECKLIST adds it to PATH).
+4. Open the session in a project folder: memory starts by itself there. `agent-kit new .` is
+   optional, to add the import block to the project's `CLAUDE.md` and name it.
 
 `CHECKLIST.md` is their copy of this.
 
@@ -40,8 +40,9 @@ Details: [ARCHITECTURE.md](ARCHITECTURE.md).
 
 1. **Recall is keyword-based, not semantic.** Decisions and handoff load in full; only the
    cold-archive lookup matches words.
-2. **Memory is per project and opt-in.** A folder without `agent-kit new` gets the profile and rules
-   but keeps no journal. The desktop app must be opened on the project folder itself.
+2. **Memory is per project and automatic.** Any folder opened in a session gets its own memory,
+   kept out of git. The home folder never does. The desktop app must be opened on the project
+   folder itself, not a parent.
 3. **One project's memory never shows up in another.** Shared lessons move to the global layer only
    when the user agrees.
 
@@ -64,7 +65,7 @@ Details: [ARCHITECTURE.md](ARCHITECTURE.md).
   edits.
 - Bundled skills (`deep-research`, `skill-creator`) are pinned copies; refresh them from upstream when
   you want (sources in `NOTICE.md`).
-- `templates/`, `hooks/`, `scripts/`, `skills/onboard` and `cron/install-cron.sh` are also synced
+- `templates/`, `hooks/` (including the new `project-memory.sh`), `scripts/`, `skills/onboard` and `cron/install-cron.sh` are also synced
   into `tg-agent-init`; see [docs/downstream-port.md](docs/downstream-port.md) before renaming them.
 - Run `bash tests/run-tests.sh` and the Python tests after any change; CI runs both on Linux and
   macOS.

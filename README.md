@@ -18,7 +18,7 @@ project you choose gets its own memory with one command.
 | **Project** | `<project>/.claude/core/` | this project's decisions, recent sessions, archive, lessons |
 
 The global layer is imported from `~/.claude/CLAUDE.md`, so it loads in every session in any folder.
-A project gets its memory only when you ask for it (`agent-kit new`); other folders stay untouched.
+Every folder you open gets its own project memory automatically, kept out of git; the home folder never does.
 
 ---
 
@@ -37,6 +37,10 @@ bash install.sh
 It asks four things (your name, how to address you, timezone, language) and installs the global
 layer. Your existing `~/.claude/CLAUDE.md` and `settings.json` are kept: the kit adds a marked block
 and its hooks next to what is there. Re-running it upgrades the kit and keeps your edits.
+
+It also offers a projects folder (`--projects-dir DIR`; with `--yes` only when the flag is given).
+The folder gets one `CLAUDE.md` with your work directions, folder map and saving rules; Claude Code
+loads it for every project inside, between the global and the project instructions.
 
 **3. Your profile.** Open `claude` in any folder and type `/onboard`. It asks one question at a time
 and writes the answers into the global profile.

@@ -9,11 +9,17 @@ _Project instructions. Your profile, global rules and shared lessons load from
 
 ## Stack
 
-<!-- Languages, frameworks, services, how to run and test it. -->
+<!-- Languages, frameworks, services, sources, how to run it. -->
 
 ## Conventions
 
 <!-- Project rules that differ from the global ones: branches, style, deploy. -->
+
+## Verification
+
+<!-- How to check the result before calling it done: what to run (tests, a build), what to
+     open and look at, which facts to check against the sources, who accepts the result.
+     The agent does not report the task as done until these checks pass. -->
 
 ## Memory
 
