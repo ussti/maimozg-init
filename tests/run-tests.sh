@@ -15,7 +15,8 @@ for f in global/CLAUDE.md.template global/claude-block.md global/rules.md.templa
          core/USER.md.template core/rules.md.template \
          core/MEMORY.md.template core/LEARNINGS.md.template core/warm/decisions.md.template \
          core/hot/recent.md.template core/hot/handoff.md.template tools/TOOLS.md.template \
-         project/CLAUDE.md.template project/settings.json project/LEARNINGS.md.template; do
+         project/CLAUDE.md.template project/settings.json project/LEARNINGS.md.template \
+         projects/CLAUDE.md.template; do
   [ -f "$KIT/templates/$f" ] && ok "$f" || bad "missing template $f"
 done
 

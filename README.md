@@ -38,6 +38,10 @@ It asks four things (your name, how to address you, timezone, language) and inst
 layer. Your existing `~/.claude/CLAUDE.md` and `settings.json` are kept: the kit adds a marked block
 and its hooks next to what is there. Re-running it upgrades the kit and keeps your edits.
 
+It also offers a projects folder (`--projects-dir DIR`; with `--yes` only when the flag is given).
+The folder gets one `CLAUDE.md` with your work directions, folder map and saving rules; Claude Code
+loads it for every project inside, between the global and the project instructions.
+
 **3. Your profile.** Open `claude` in any folder and type `/onboard`. It asks one question at a time
 and writes the answers into the global profile.
 

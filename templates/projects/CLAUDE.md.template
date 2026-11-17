@@ -1,0 +1,36 @@
+# Projects
+
+_Instructions for every project inside this folder. Claude Code reads them after your
+profile in `~/.claude/CLAUDE.md` and before a project's own `CLAUDE.md`, so keep here
+only what holds for all projects. A project's own file wins when the two disagree._
+
+_Ask the agent to fill this in: «Заполни CLAUDE.md в папке проектов: спроси меня про
+направления работы и правила сохранения». Edit it any time; reinstalling keeps your text._
+
+## Work directions
+
+<!-- The kinds of work you do, one line each: what it is and who it is for.
+     Example: Blog -- posts for my Instagram; Clients -- tasks for paying clients. -->
+
+## Folder map
+
+<!-- One line per folder in here: name -- what lives in it.
+     Example: Blog/ -- drafts and published posts; Clients/Anna/ -- Anna's project. -->
+
+| Folder | What it is for |
+|---|---|
+| | |
+
+## Saving materials
+
+<!-- Where results go and how they are named, so every project saves the same way.
+     Example: finished files go to the project's `results/` folder, named
+     `YYYY-MM-DD-topic`; drafts stay in `drafts/`; sources and links go to `sources.md`. -->
+
+- Never save passwords, keys or card numbers in project files.
+
+## New projects
+
+<!-- What every new project folder should start with.
+     Example: create the folder inside the matching direction and add a CLAUDE.md
+     with its goal, sources and how to check the result. -->

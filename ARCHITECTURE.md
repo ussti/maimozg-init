@@ -13,6 +13,7 @@ conversation, while markdown files persist and load into every new session.
 | Layer | Where | Holds | Loads in |
 |-------|-------|-------|----------|
 | **Global** | `~/.claude/agent-kit/` | your profile, rules, shared lessons, hooks, scripts, the `agent-kit` command | every session, any folder |
+| **Projects folder** (optional) | `<projects folder>/CLAUDE.md` | work directions, folder map, saving rules | sessions in any project inside that folder |
 | **Project** | `<project>/.claude/core/` | this project's decisions, recent sessions, archive, lessons | sessions opened in that project |
 
 The global layer is wired through a marked block in `~/.claude/CLAUDE.md`:

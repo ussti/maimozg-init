@@ -330,5 +330,58 @@ class AfterLayerTests(InstallCase):
         self.assertIn("/onboard", result.stdout)
 
 
+class ProjectsFolderTests(InstallCase):
+    """--projects-dir creates the parent folder whose CLAUDE.md every project inherits."""
+
+    def folder(self) -> Path:
+        return self.home / "Проекты"
+
+    def test_folder_and_instructions_created(self) -> None:
+        result = self.install("--projects-dir", str(self.folder()))
+        md = self.folder() / "CLAUDE.md"
+        self.assertTrue(md.is_file())
+        text = md.read_text(encoding="utf-8")
+        self.assertNotIn("{{", text)
+        for heading in ("## Work directions", "## Folder map", "## Saving materials"):
+            self.assertIn(heading, text)
+        self.assertIn(f"Projects folder: {self.folder()}", result.stdout)
+
+    def test_not_created_without_flag(self) -> None:
+        result = self.install()
+        self.assertFalse(self.folder().exists())
+        self.assertFalse((self.home / "Projects").exists())
+        self.assertIn("Projects folder: off", result.stdout)
+
+    def test_edited_instructions_survive_rerun(self) -> None:
+        self.install("--projects-dir", str(self.folder()))
+        md = self.folder() / "CLAUDE.md"
+        md.write_text("# My directions\n", encoding="utf-8")
+        self.install("--projects-dir", str(self.folder()))
+        self.assertEqual(md.read_text(encoding="utf-8"), "# My directions\n")
+
+    def test_existing_foreign_file_kept(self) -> None:
+        self.folder().mkdir()
+        md = self.folder() / "CLAUDE.md"
+        md.write_text("mine\n", encoding="utf-8")
+        self.install("--projects-dir", str(self.folder()))
+        self.assertEqual(md.read_text(encoding="utf-8"), "mine\n")
+
+    def test_home_refused_before_writing(self) -> None:
+        result = self.install("--projects-dir", str(self.home), ok=False)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertFalse(self.ak.exists())
+        self.assertFalse((self.home / "CLAUDE.md").exists())
+
+    def test_relative_path_refused(self) -> None:
+        result = self.install("--projects-dir", "Проекты", ok=False)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertFalse(self.ak.exists())
+
+    def test_project_template_has_verification(self) -> None:
+        self.install()
+        text = (self.ak / "templates/project/CLAUDE.md.template").read_text(encoding="utf-8")
+        self.assertIn("## Verification", text)
+
+
 if __name__ == "__main__":
     unittest.main()
