@@ -44,7 +44,7 @@ class MaintainCase(unittest.TestCase):
     """A HOME (with a space) holding an installed kit and projects."""
 
     def setUp(self) -> None:
-        self.root = Path(tempfile.mkdtemp(prefix="kit maintain "))
+        self.root = Path(tempfile.mkdtemp(prefix="kit maintain ")).resolve()
         self.home = self.root / "home dir"
         self.ak = self.home / ".claude" / "agent-kit"
         (self.ak / "scripts").mkdir(parents=True)
