@@ -278,30 +278,48 @@ class AfterLayerTests(InstallCase):
     def calls(self) -> List[str]:
         return self.log.read_text().splitlines() if self.log.exists() else []
 
+    SP = "superpowers@superpowers-marketplace"
+
     def test_superpowers_installed(self) -> None:
         result = self.install(env=self.fake_env())
-        self.assertIn("plugin install superpowers@superpowers-marketplace", self.calls())
+        self.assertIn("plugin marketplace add obra/superpowers-marketplace", self.calls())
+        self.assertIn(f"plugin install {self.SP}", self.calls())
         self.assertIn("Superpowers: installed", result.stdout)
+        self.assertIs(self.settings()["enabledPlugins"][self.SP], True)
 
     def test_superpowers_already_present(self) -> None:
         result = self.install(env=self.fake_env(FAKE_CLAUDE_LIST="superpowers@claude-plugins-official"))
         self.assertFalse([c for c in self.calls() if c.startswith("plugin install")])
         self.assertIn("Superpowers: already installed", result.stdout)
+        self.assertNotIn("enabledPlugins", self.settings())
 
     def test_superpowers_failure_only_warns(self) -> None:
         result = self.install(env=self.fake_env(FAKE_CLAUDE_FAIL="1"))
-        self.assertIn("not installed", result.stdout)
-        self.assertIn("/plugin install superpowers@superpowers-marketplace", result.stdout)
+        self.assertIn("Superpowers: enabled", result.stdout)
+        self.assertIn(f"/plugin install {self.SP}", result.stdout)
         self.assertTrue((self.ak / "VERSION").exists())
 
-    def test_no_claude_gives_hint(self) -> None:
+    def test_no_claude_enables_in_settings(self) -> None:
         result = self.install()
-        self.assertIn("claude not found", result.stdout)
-        self.assertIn("/plugin marketplace add obra/superpowers", result.stdout)
+        self.assertIn("Superpowers: enabled, Claude downloads it on next start", result.stdout)
+        settings = self.settings()
+        self.assertIs(settings["enabledPlugins"][self.SP], True)
+        self.assertEqual(settings["extraKnownMarketplaces"]["superpowers-marketplace"]["source"],
+                         {"source": "github", "repo": "obra/superpowers-marketplace"})
+        self.assertIn("/plugin marketplace add obra/superpowers-marketplace", result.stdout)
+
+    def test_operator_disabled_superpowers_is_kept(self) -> None:
+        self.claude.mkdir(parents=True, exist_ok=True)
+        (self.claude / "settings.json").write_text(json.dumps({"enabledPlugins": {self.SP: False}}))
+        result = self.install(env=self.fake_env())
+        self.assertIs(self.settings()["enabledPlugins"][self.SP], False)
+        self.assertFalse([c for c in self.calls() if c.startswith("plugin install")])
+        self.assertIn("Superpowers: off", result.stdout)
 
     def test_no_superpowers_flag(self) -> None:
         self.install("--no-superpowers", env=self.fake_env())
         self.assertEqual(self.calls(), [])
+        self.assertNotIn("enabledPlugins", self.settings())
 
     def test_upkeep_scheduled_at_given_time(self) -> None:
         result = self.install("--upkeep-at", "13:30", env=self.fake_env())

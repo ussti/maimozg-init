@@ -614,6 +614,40 @@ def render(src: Path, out: Path, pairs: List[str]) -> int:
     return OK
 
 
+def enable_plugin(settings_path: Path, plugin: str, repo: str) -> int:
+    """Body of enable-plugin: declare a plugin so Claude Code fetches it on next start.
+
+    Prints one word: enabled (written now), present (the plugin, from any marketplace,
+    is already enabled), disabled (the operator turned it off; left as is).
+    """
+    name, _, marketplace = plugin.partition("@")
+    if not name or not marketplace:
+        raise Refused(f"plugin must be name@marketplace, got {plugin!r}")
+    settings = load_json_object(settings_path, missing_ok=True)
+    enabled = settings.get("enabledPlugins", {})
+    known = settings.get("extraKnownMarketplaces", {})
+    if not isinstance(enabled, dict):
+        raise Refused(f"{settings_path.name}: 'enabledPlugins' is not an object")
+    if not isinstance(known, dict):
+        raise Refused(f"{settings_path.name}: 'extraKnownMarketplaces' is not an object")
+    states = [v for k, v in enabled.items() if k.partition("@")[0] == name]
+    if any(v is True for v in states):
+        print("present")
+        return OK
+    if states:
+        print("disabled")
+        return OK
+    enabled[plugin] = True
+    settings["enabledPlugins"] = enabled
+    if marketplace not in known:
+        known[marketplace] = {"source": {"source": "github", "repo": repo}}
+        settings["extraKnownMarketplaces"] = known
+    text = json.dumps(settings, indent=2, ensure_ascii=False) + "\n"
+    atomic_write(settings_path, text.encode("utf-8"))
+    print("enabled")
+    return OK
+
+
 # ----------------------------------------------------------------------- main
 
 
@@ -644,6 +678,10 @@ def build_parser() -> argparse.ArgumentParser:
     rend.add_argument("src", type=Path)
     rend.add_argument("out", type=Path)
     rend.add_argument("--var", action="append", default=[])
+    plug = sub.add_parser("enable-plugin")
+    plug.add_argument("settings", type=Path)
+    plug.add_argument("plugin")
+    plug.add_argument("--marketplace-repo", required=True)
     return parser
 
 
@@ -659,6 +697,8 @@ def main(argv: Optional[List[str]] = None) -> int:
             return install_tree(args.src, args.dst, args.manifest, args.unit)
         if args.command == "render":
             return render(args.src, args.out, args.var)
+        if args.command == "enable-plugin":
+            return enable_plugin(args.settings, args.plugin, args.marketplace_repo)
         return install_file(args.src, args.dst, args.manifest)
     except Refused as exc:
         sys.stderr.write(f"kit-config: refused: {exc}\n")
