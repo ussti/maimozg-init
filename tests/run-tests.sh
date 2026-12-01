@@ -51,7 +51,7 @@ NONODE_RC=$?
 rm -rf "$RT"
 
 echo "== 5. Global install produces a valid layer =="
-TH="$(mktemp -d)"
+TH="$(cd "$(mktemp -d)" && pwd -P)"  # macOS: /var is a symlink to /private/var
 HOME="$TH" bash "$KIT/install.sh" --yes --name Tester --no-superpowers >/dev/null 2>&1 \
   && ok "installer exits 0" || bad "installer failed"
 G="$TH/.claude"
