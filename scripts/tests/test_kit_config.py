@@ -524,5 +524,55 @@ class InstallTreeTests(KitCase):
         self.assertEqual(result.returncode, REFUSED)
 
 
+class EnablePluginTests(KitCase):
+    """A plugin is declared in settings so Claude Code fetches it on next start."""
+
+    PLUGIN = "superpowers@superpowers-marketplace"
+    REPO = "obra/superpowers-marketplace"
+
+    def enable(self, initial: Any = None) -> subprocess.CompletedProcess:
+        if initial is not None:
+            self.settings.write_text(json.dumps(initial), encoding="utf-8")
+        return self.run_helper("enable-plugin", str(self.settings), self.PLUGIN,
+                               "--marketplace-repo", self.REPO)
+
+    def test_fresh_settings_get_plugin_and_marketplace(self) -> None:
+        result = self.enable()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout.strip(), "enabled")
+        data = self.load()
+        self.assertIs(data["enabledPlugins"][self.PLUGIN], True)
+        self.assertEqual(data["extraKnownMarketplaces"]["superpowers-marketplace"],
+                         {"source": {"source": "github", "repo": self.REPO}})
+
+    def test_existing_keys_are_kept(self) -> None:
+        result = self.enable({"model": "opus", "enabledPlugins": {"x@y": True}})
+        self.assertEqual(result.stdout.strip(), "enabled")
+        data = self.load()
+        self.assertEqual(data["model"], "opus")
+        self.assertIs(data["enabledPlugins"]["x@y"], True)
+
+    def test_same_plugin_from_other_marketplace_is_present(self) -> None:
+        before = {"enabledPlugins": {"superpowers@claude-plugins-official": True}}
+        result = self.enable(before)
+        self.assertEqual(result.stdout.strip(), "present")
+        self.assertEqual(self.load(), before)
+
+    def test_explicit_false_is_respected(self) -> None:
+        before = {"enabledPlugins": {self.PLUGIN: False}}
+        result = self.enable(before)
+        self.assertEqual(result.stdout.strip(), "disabled")
+        self.assertEqual(self.load(), before)
+
+    def test_rerun_is_present(self) -> None:
+        self.enable()
+        self.assertEqual(self.enable().stdout.strip(), "present")
+
+    def test_malformed_enabled_plugins_refused(self) -> None:
+        result = self.enable({"enabledPlugins": ["superpowers"]})
+        self.assertEqual(result.returncode, REFUSED)
+        self.assertEqual(self.load(), {"enabledPlugins": ["superpowers"]})
+
+
 if __name__ == "__main__":
     unittest.main()

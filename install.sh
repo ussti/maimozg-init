@@ -43,7 +43,8 @@ detect_timezone() {
 
 # Daily memory upkeep runs while the computer is on: cron skips runs during sleep.
 DEFAULT_UPKEEP_AT="13:00"
-SUPERPOWERS_MARKETPLACE="obra/superpowers"
+# The plugin also sits in the official catalog; this marketplace is the author's own.
+SUPERPOWERS_MARKETPLACE="obra/superpowers-marketplace"
 SUPERPOWERS_PLUGIN="superpowers@superpowers-marketplace"
 
 ASSUME_YES=0
@@ -247,20 +248,36 @@ kc install-file "$KIT_DIR/VERSION" "$AK/VERSION" --manifest "$MANIFEST"
 CLAUDE_BIN="${AGENT_KIT_CLAUDE:-claude}"
 SP_STATUS="skipped (--no-superpowers)"
 if [ "$NO_SUPERPOWERS" -eq 0 ]; then
-  if ! command -v "$CLAUDE_BIN" >/dev/null 2>&1; then
-    SP_STATUS="not installed: claude not found"
-  elif "$CLAUDE_BIN" plugin list 2>/dev/null | grep -q 'superpowers@'; then
+  HAVE_CLAUDE=0
+  command -v "$CLAUDE_BIN" >/dev/null 2>&1 && HAVE_CLAUDE=1
+  if [ "$HAVE_CLAUDE" -eq 1 ] \
+      && "$CLAUDE_BIN" plugin list 2>/dev/null | grep -q 'superpowers@'; then
     SP_STATUS="already installed"
   else
-    say "-- installing Superpowers (planning, TDD, debugging, review)"
-    if ! "$CLAUDE_BIN" plugin marketplace list 2>/dev/null | grep -q 'superpowers-marketplace'; then
-      "$CLAUDE_BIN" plugin marketplace add "$SUPERPOWERS_MARKETPLACE" >/dev/null 2>&1 || true
-    fi
-    if "$CLAUDE_BIN" plugin install "$SUPERPOWERS_PLUGIN" >/dev/null 2>&1; then
-      SP_STATUS="installed"
-    else
-      SP_STATUS="not installed: claude plugin install failed"
-    fi
+    # Declared in settings.json, Claude Code (the app too) fetches it on next start;
+    # the claude CLI, when present, fetches it right away.
+    sp_state="$(kc enable-plugin "$DEST/settings.json" "$SUPERPOWERS_PLUGIN" \
+      --marketplace-repo "$SUPERPOWERS_MARKETPLACE")" || sp_state="refused"
+    case "$sp_state" in
+      present) SP_STATUS="already enabled" ;;
+      disabled) SP_STATUS="off: disabled in $DEST/settings.json, left as is" ;;
+      *)
+        if [ "$sp_state" = "enabled" ]; then
+          SP_STATUS="enabled, Claude downloads it on next start"
+        else
+          SP_STATUS="not installed: could not update $DEST/settings.json"
+        fi
+        if [ "$HAVE_CLAUDE" -eq 1 ]; then
+          say "-- installing Superpowers (planning, TDD, debugging, review)"
+          if ! "$CLAUDE_BIN" plugin marketplace list 2>/dev/null \
+              | grep -q 'superpowers-marketplace'; then
+            "$CLAUDE_BIN" plugin marketplace add "$SUPERPOWERS_MARKETPLACE" >/dev/null 2>&1 || true
+          fi
+          if "$CLAUDE_BIN" plugin install "$SUPERPOWERS_PLUGIN" >/dev/null 2>&1; then
+            SP_STATUS="installed"
+          fi
+        fi ;;
+    esac
   fi
 fi
 
@@ -292,8 +309,8 @@ say "   Superpowers: $SP_STATUS"
 say "   Memory upkeep: $UPKEEP_STATUS"
 say "   Projects folder: $PROJECTS_STATUS"
 case "$SP_STATUS" in
-  "not installed"*)
-    say "   To add Superpowers by hand, inside claude:"
+  enabled*|"not installed"*)
+    say "   If Superpowers is missing after a restart, add it inside claude:"
     say "       /plugin marketplace add $SUPERPOWERS_MARKETPLACE"
     say "       /plugin install $SUPERPOWERS_PLUGIN" ;;
 esac

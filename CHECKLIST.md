@@ -24,9 +24,10 @@ The desktop app works too: its Code tab runs the same Claude Code locally and re
 - [ ] `git clone <this-repo> local-agent-kit && cd local-agent-kit`
 - [ ] `bash install.sh` → answer: your name, how to address you, timezone, language, and the
       daily memory-upkeep time (default 13:00; pick a time the computer is on)
-- [ ] The installer adds Superpowers (planning, TDD, debugging, review) through `claude`. If its
-      summary says «not installed», run inside `claude`:
-      `/plugin marketplace add obra/superpowers`, then
+- [ ] The installer adds Superpowers (planning, TDD, debugging, review): it enables the plugin in
+      `~/.claude/settings.json`, and Claude Code (the desktop app too) downloads it on next start.
+      If `/` in a new session shows no `superpowers:` skills, run inside `claude`:
+      `/plugin marketplace add obra/superpowers-marketplace`, then
       `/plugin install superpowers@superpowers-marketplace`
 
 - [ ] Put the `agent-kit` command on PATH (the commands below assume it):
